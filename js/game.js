@@ -153,6 +153,7 @@ function at(x) { return !!G.cut && G.cut.prev < x && G.cut.t >= x; }
 function faceEachOther(a, b) { a.facing = b.x > a.x ? 1 : -1; b.facing = -a.facing; }
 
 const CUTS = {
+  // rocket and moon scenes live in moon.js (MOON_CUTS) and are merged in below
   wake: {
     start() {
       const p = G.player;
@@ -343,13 +344,17 @@ const CUTS = {
         hearts(BED.x + BED.w / 2, BED.y + 40, 70, 5, true);
         Sound.play('snore');
       }
-      if (t > 4.8 && t < 6.3) G.fade = clamp((t - 4.8) / 1.5, 0, 1);
-      if (at(6.3)) { resetWorld(); G.phase = 'sleep'; G.fade = 1; G.player.frozen = true; }
-      if (t > 6.5) G.fade = clamp(1 - (t - 6.5) / 1.6, 0, 1);
-      if (t > 8.2) { G.fade = 0; G.phase = 'sleep'; G.sleepT = 0; G.cut = null; }
+      // stay a while, all snuggled up and snoring, before the night fades out
+      if (at(4.2) || at(6.0)) { hearts(BED.x + BED.w / 2, BED.y + 40, 70, 3); Sound.play('snore'); }
+      if (t > 7.4 && t < 9.0) G.fade = clamp((t - 7.4) / 1.6, 0, 1);
+      if (at(9.0)) { resetWorld(); G.phase = 'sleep'; G.fade = 1; G.player.frozen = true; }
+      if (t > 9.2) G.fade = clamp(1 - (t - 9.2) / 1.6, 0, 1);
+      if (t > 10.9) { G.fade = 0; G.phase = 'sleep'; G.sleepT = 0; G.cut = null; }
     },
   },
 };
+
+Object.assign(CUTS, MOON_CUTS);
 
 // hopping into the big bed
 function hopStart(o) { o.hx0 = o.x; o.hy0 = o.y; o.sortY = BED.y + BED.h + 5; o.pose = null; o.wave = 0; o.moving = false; }
@@ -360,17 +365,23 @@ function hopUpdate(o, kind, k) {
 }
 function hopEnd(o) { o.jump = 0; o.inBed = true; o.sortY = null; o.eyes = null; Sound.play('boing'); }
 
+// After the party, night falls straight away and everyone heads to the big bed.
 function endParty() {
   const p = G.player, d = G.dad;
   G.finalShot = false; G.camFocus = null;
   p.sit = false; p.pose = null; p.hold = null;
-  d.sit = false; d.pose = 'wave'; d.hold = 'flower'; d.state = 'wave'; d.waveT = 1.5; d.cd = 25;
-  d.spot = (d.spot + 1) % DAD_SPOTS.length;
+  d.sit = false; d.pose = null; d.hold = 'flower'; d.state = 'idle';   // updateDad sends him to the bedroom
   G.trail = [];
   for (const a of G.list) if (a.state === 'party') a.state = 'join';
-  G.phase = 'freeplay'; G.freeT = 0;
-  Sound.setMode('day');
+  startBedtime();
   endCut();
+}
+
+function startBedtime() {
+  G.phase = 'bedtime'; G.nightTarget = 1; G.bedIdle = 0;
+  Sound.setMode('night');
+  G.mommy.bubble = null; G.mommy.faceTo = null;
+  setPath(G.mommy, SLEEP_WAIT.mommy.x, SLEEP_WAIT.mommy.y);
 }
 
 // ------------------------------------------------------------------ chores
@@ -416,8 +427,8 @@ function updateFlying(dt) {
     f.t += dt;
     if (f.t < 0) { const k = 1 - -f.t / f.delay; f.x = f.x0; f.y = f.y0; f.z = f.z0; f.s = easeOutBack(clamp(k * 1.4, 0, 1)); continue; }
     const k = Math.min(1, f.t / f.dur);
-    const dest = f.to === 'mommy'
-      ? { x: G.mommy.x + 18 * G.mommy.facing, y: G.mommy.y + 1, z: 62 }
+    const dest = f.dest ? f.dest()
+      : f.to === 'mommy' ? { x: G.mommy.x + 18 * G.mommy.facing, y: G.mommy.y + 1, z: 62 }
       : { x: G.player.x - 15 * G.player.facing, y: G.player.y + 1, z: 52 };
     const e = easeInOut(k);
     f.x = lerp(f.x0, dest.x, e); f.y = lerp(f.y0, dest.y, e);
@@ -668,8 +679,11 @@ function updateDad(dt) {
 
 // ------------------------------------------------------------------ guide
 function mommyTarget() { return { x: G.mommy.x, y: G.mommy.y, h: 160, kind: 'mommy' }; }
+const curNav = () => (G.scene === 'moon' ? MoonNav : Nav);
+
 function currentTarget() {
   const ph = G.phase, p = G.player;
+  if (G.scene === 'moon') return moonTarget();
   if (ph === 'sleep' || ph === 'toMom') return mommyTarget();
   if (ph === 'gather') {
     if (G.items.flour === 'todo') return { x: POS.flour.x, y: POS.flour.y, h: 50, kind: 'flour' };
@@ -699,7 +713,7 @@ function updateGuide(dt) {
   if (!tg) { g.path = null; g.dir = null; return; }
   const from = G.player.inBed ? POS.wake : G.player;
   g.timer -= dt;
-  if (g.timer <= 0 || !g.path) { g.timer = 0.2; g.path = Nav.findPath(from.x, from.y, tg.tx ?? tg.x, tg.ty ?? tg.y); }
+  if (g.timer <= 0 || !g.path) { g.timer = 0.2; g.path = curNav().findPath(from.x, from.y, tg.tx ?? tg.x, tg.ty ?? tg.y); }
   let wp = null;
   if (g.path) for (let i = 1; i < g.path.length; i++) { const q = g.path[i]; if (Math.hypot(q.x - from.x, q.y - from.y) > 28) { wp = q; break; } }
   if (!wp) wp = tg;
@@ -719,15 +733,19 @@ function updatePlayer(dt, mv) {
     const a = Math.atan2(iy, ix), d = angleDiff(a, G.guide.dir);
     if (Math.abs(d) < 1.0) { const na = a + d * 0.3; ix = Math.cos(na) * m; iy = Math.sin(na) * m; }
   }
+  const onMoon = G.scene === 'moon', flying = onMoon && G.moon.broom;
+  const speed = flying ? 250 : SPEED;   // the magic broom is fast
   const k = 1 - Math.exp(-10 * dt);
-  p.vx += (ix * SPEED - p.vx) * k; p.vy += (iy * SPEED - p.vy) * k;
+  p.vx += (ix * speed - p.vx) * k; p.vy += (iy * speed - p.vy) * k;
   const ox = p.x, oy = p.y;
   p.x += p.vx * dt; p.y += p.vy * dt;
-  Nav.resolve(p, p.r);
+  if (flying) keepOnMoon(p);            // flies right over craters
+  else curNav().resolve(p, p.r);
   const real = Math.hypot(p.x - ox, p.y - oy) / Math.max(dt, 1e-4);
   p.moving = real > 18 && m > 0.05;
   if (p.moving) p.walk += (real * dt) / 15;
   if (Math.abs(p.vx) > 14 && m > 0.05) p.facing = p.vx > 0 ? 1 : -1;
+  if (onMoon) return;                   // the conga trail only lives on Earth
   const tr = G.trail;
   if (!tr.length || Math.hypot(tr[0].x - p.x, tr[0].y - p.y) > 5) { tr.unshift({ x: p.x, y: p.y }); if (tr.length > 400) tr.length = 400; }
 }
@@ -757,6 +775,8 @@ function checkInteractions() {
     if (dist(p, a) < r) bumpAnimal(a);
   }
   if (ph === 'bedtime' && dist(p, POS.bedSide) < 75) return startCut('sleepy');
+  // the secret rocket (not during the story's big moments)
+  if (['toMom', 'gather', 'friends', 'freeplay'].includes(ph) && Math.hypot(p.x - ROCKET.x, p.y - (ROCKET.y + 18)) < 60) return startCut('launch');
 
   // every touch gets a reaction
   const t = G.t;
@@ -809,12 +829,7 @@ function ambient(dt) {
   }
   if (G.phase === 'freeplay') {
     G.freeT += dt;
-    if (G.freeT > 70) {
-      G.phase = 'bedtime'; G.nightTarget = 1; Sound.setMode('night');
-      // Mommy heads to the bedroom too (Daddy goes in updateDad)
-      G.mommy.bubble = null; G.mommy.faceTo = null;
-      setPath(G.mommy, SLEEP_WAIT.mommy.x, SLEEP_WAIT.mommy.y);
-    }
+    if (G.freeT > 70) startBedtime();
   }
   G.night += (G.nightTarget - G.night) * Math.min(1, dt * 0.3);
   if (G.night > 0.35 && Math.random() < dt * 3) {
@@ -847,15 +862,15 @@ function updateCamera(dt, snap = false) {
     tx = f.x; ty = f.y;
     zt = f.fit ? Math.min(view.w / f.fit.w, view.h / f.fit.h) : view.baseZoom;
     if (f.zoom) zt *= f.zoom;
-  } else if (G.phase === 'title' || G.phase === 'sleep' || p.inBed) { tx = 400; ty = 330; }
-  else { tx = p.x; ty = p.y - 45; }
+  } else if (G.scene === 'earth' && (G.phase === 'title' || G.phase === 'sleep' || p.inBed)) { tx = 400; ty = 330; }
+  else { tx = p.x; ty = p.y - 45 - (G.scene === 'moon' && G.moon.broom ? 26 : 0); }
   const k = snap ? 1 : 1 - Math.exp(-4 * dt), kz = snap ? 1 : 1 - Math.exp(-2.5 * dt);
-  const cam = G.cam;
+  const cam = G.cam, WD = G.scene === 'moon' ? MOON : WORLD;
   cam.zoom += (zt - cam.zoom) * kz;
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   const vw = view.w / cam.zoom, vh = view.h / cam.zoom;
-  cam.x = vw >= WORLD.W ? WORLD.W / 2 : clamp(cam.x, vw / 2, WORLD.W - vw / 2);
-  cam.y = vh >= WORLD.H ? WORLD.H / 2 : clamp(cam.y, vh / 2, WORLD.H - vh / 2);
+  cam.x = vw >= WD.W ? WD.W / 2 : clamp(cam.x, vw / 2, WD.W - vw / 2);
+  cam.y = vh >= WD.H ? WD.H / 2 : clamp(cam.y, vh / 2, WD.H - vh / 2);
 }
 
 // ------------------------------------------------------------------ main update
@@ -863,13 +878,24 @@ function update(dt) {
   G.t += dt;
   const mv = Input.getMove();
   const press = Input.consumePress();
+  // the secret moon has its own little world (Earth waits, exactly as it was)
+  if (G.scene === 'trip') { updateTrip(dt); updateParticles(dt); return; }
+  if (G.scene === 'moon') { updateMoon(dt, mv); return; }
   if (G.phase === 'title') {
     if (G.t > 0.4 && (press || mv.mag > 0.6)) { G.phase = 'sleep'; G.sleepT = 0; G.splashOut = G.t; Sound.init(); Sound.play('sparkle'); }
   } else if (G.phase === 'sleep' && !G.cut) {
     G.sleepT += dt;
     if (G.sleepT > 0.5 && (mv.mag > 0.3 || press)) startCut('wake');
   }
-  updatePlayer(dt, mv);
+  // At bedtime, if the child stops for a few seconds, Sarah sleepily walks to bed on her own,
+  // so the ending (everyone asleep together) always happens.
+  let move = mv;
+  if (G.phase === 'bedtime' && !G.cut && !G.player.frozen) {
+    G.bedIdle = mv.mag > 0.15 ? 0 : (G.bedIdle || 0) + dt;
+    const gd = G.guide.dir;
+    if (G.bedIdle > 4 && gd != null) move = { x: Math.cos(gd) * 0.75, y: Math.sin(gd) * 0.75, mag: 0.75 };
+  }
+  updatePlayer(dt, move);
   if (G.cut) { G.cut.prev = G.cut.t; G.cut.t += dt; CUTS[G.cut.name].update(G.cut.t, dt); }
   updateMommy(dt);
   updateDad(dt);
@@ -1010,6 +1036,17 @@ function drawParticles(c) {
       }
       case 'speech': drawSpeech(c, x, y, q.icon, 1.5 * easeOutBack(clamp((q.max - q.life) / 0.3, 0, 1))); break;
       case 'cupcake': drawItem(c, 'cupcake', x, y, q.size); break;
+      case 'smoke': {   // rocket exhaust and sparkly witch smoke
+        c.save(); c.globalAlpha = a * 0.75; c.fillStyle = q.color;
+        c.beginPath(); c.arc(x, y, q.size * (1 + (q.max - q.life) * 1.2), 0, TAU); c.fill();
+        c.restore(); break;
+      }
+      case 'note': {    // dancing music notes
+        c.fillStyle = q.color; c.strokeStyle = q.color; c.lineWidth = 2.5;
+        c.beginPath(); c.ellipse(x, y, 5, 4, -0.4, 0, TAU); c.fill();
+        c.beginPath(); c.moveTo(x + 4.5, y - 1); c.lineTo(x + 4.5, y - 18); c.lineTo(x + 11, y - 13); c.stroke();
+        break;
+      }
       case 'firefly': {
         const fl = 0.5 + 0.5 * Math.sin(G.t * 6 + q.rot * 10 + q.x);
         c.fillStyle = `rgba(255,240,120,${0.25 * fl})`; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill();
@@ -1080,6 +1117,8 @@ function drawBalloons(c) {
 }
 
 function render() {
+  if (G.scene === 'trip') return renderTrip();
+  if (G.scene === 'moon') return renderMoon();
   const c = ctx, dpr = view.dpr, cam = G.cam, z = cam.zoom, t = G.t, p = G.player;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = '#7fb956'; c.fillRect(0, 0, canvas.width, canvas.height);
@@ -1117,6 +1156,7 @@ function render() {
   L.push({ y: COUNTER.y + COUNTER.h, fn: () => drawCounter(c, COUNTER) });
   L.push({ y: TABLE.y, fn: () => drawTable(c, TABLE, G.plate, G.cups) });
   for (const ch of CHAIRS) L.push({ y: ch.y - 4, fn: () => drawChair(c, ch.x, ch.y) });
+  add(ROCKET.x, ROCKET.y, () => drawRocket(c, ROCKET.x, ROCKET.y, Object.assign({ pad: true, pilot: p.hidden }, G.rocket), t));
 
   for (const a of G.list) {
     if (a.state === 'basket' || (a.kind === 'fox' && foxIn)) continue;
@@ -1125,7 +1165,7 @@ function render() {
       happy: a.happy, sleep: a.sleepy, hat: a.hat, flap: a.flap, grin: G.t - a.grinT < 2.5 || a.state === 'party', mouth: a.kind === 'cow' && G.t - (a.mooT || -9) < 1.1,
     }));
   }
-  if (!p.inBed) {
+  if (!p.inBed && !p.hidden) {
     L.push({ y: p.sortY ?? p.y, fn: () => drawBunny(c, 'sarah', {
       x: p.x, y: p.y, t, facing: p.facing, moving: p.moving, walk: p.walk, jump: p.jump, pose: p.pose,
       eyes: p.eyes || (t < p.happyUntil ? 'happy' : null), mouth: p.mouth, hat: p.hat, basket: G.basket, turtle: p.turtle,
@@ -1172,12 +1212,13 @@ function render() {
   // ---- screen space
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (G.finalShot) drawPhotoFrame(c);
-  drawHUD(c);
+  if (!(G.cut && (G.cut.name === 'launch' || G.cut.name === 'landEarth'))) drawHUD(c);   // keep the rocket in view
   drawStick(c);
   const so = G.splashOut == null ? 1 : (G.t - G.splashOut) / 0.6;
   if (G.phase === 'title') drawSplash(c, 1);
   else if (so < 1) drawSplash(c, 1 - so);
   drawButtons(c);
+  drawWhiteFlash(c);
   if (G.fade > 0) { c.fillStyle = `rgba(10,12,30,${G.fade})`; c.fillRect(0, 0, view.w, view.h); }
   if (DEBUG) drawDebug(c);
 }
@@ -1445,7 +1486,11 @@ function boot() {
   const obstacles = buildObstacles();
   obstacles.push({ t: 'rect', x: 0, y: 0, w: 1000, h: 104 }, { t: 'rect', x: 0, y: 0, w: 104, h: 600 });
   Nav.build(obstacles, WORLD.W, WORLD.H, POS.mommy.x, POS.mommy.y);
+  MoonNav.build(moonObstacles(), MOON.W, MOON.H, MOON_ROCKET.x + 80, MOON_ROCKET.y + 50);
   buildDecor();
+  G.scene = 'earth';
+  G.rocket = { lift: 0, shake: 0, door: 0, flame: false };
+  G.moon = makeMoon();   // the moon remembers its flowers and the broom between visits
   resetWorld();
   resize();
   updateCamera(0, true);
@@ -1466,6 +1511,8 @@ function boot() {
       if (e.key === '3') { for (const k of ITEMS) { G.items[k] = 'got'; if (!G.basket.includes(k)) G.basket.push(k); } }
       if (e.key === '4') { for (const a of G.list) if (!a.joined) joinFriend(a); }
       if (e.key === '5') { G.freeT = 69; }
+      if (e.key === '6' && G.scene === 'earth') { G.player.x = ROCKET.x - 90; G.player.y = ROCKET.y + 40; }
+      if (e.key === '7') { G.moon.broom = true; }
     });
   }
   let last = performance.now();

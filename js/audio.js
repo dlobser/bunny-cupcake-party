@@ -174,6 +174,31 @@ const Sound = (() => {
       [523, 659, 784, 1047].forEach(f => tone({ freq: f, type: 'triangle', dur: 1.3, vol: 0.06, when: 0.5 }));
     },
     confetti() { for (let i = 0; i < 6; i++) noise({ freq: 2000 + Math.random() * 3000, Q: 3, dur: 0.05, vol: 0.07, when: i * 0.04 }); },
+    // --- rocket and moon
+    rumble() {
+      noise({ ftype: 'lowpass', freq: 220, dur: 1.1, vol: 0.22, attack: 0.2, hold: 0.6 });
+      tone({ freq: 55, type: 'sawtooth', dur: 1.1, vol: 0.08, attack: 0.2, hold: 0.6, filter: { type: 'lowpass', freq: 200 } });
+    },
+    blastoff() {
+      noise({ ftype: 'bandpass', freq: 300, to: 3000, Q: 0.8, dur: 1.4, vol: 0.2, attack: 0.1 });
+      tone({ freq: 120, to: 900, type: 'sawtooth', dur: 1.3, vol: 0.06, filter: { type: 'lowpass', freq: 1200 } });
+    },
+    land() {
+      noise({ ftype: 'lowpass', freq: 400, to: 80, dur: 0.5, vol: 0.2 });
+      tone({ freq: 90, to: 50, dur: 0.3, vol: 0.15 });
+    },
+    rawr() {
+      tone({ freq: 180, slide: [[290, 0.18], [200, 0.45]], type: 'sawtooth', dur: 0.5, vol: 0.13, attack: 0.04, vib: [18, 12], filter: { type: 'lowpass', freq: 900 } });
+    },
+    hoot() {
+      tone({ freq: 120, slide: [[165, 0.3], [110, 0.8]], dur: 0.85, vol: 0.18, attack: 0.08, vib: [5, 4] });
+      tone({ freq: 240, slide: [[330, 0.3], [220, 0.8]], dur: 0.85, vol: 0.04 });
+    },
+    witch() {
+      [1200, 1050, 1250, 1100, 1300].forEach((f, i) => tone({ freq: f, to: f * 0.8, type: 'triangle', dur: 0.08, vol: 0.09, when: i * 0.07, vib: [40, 30] }));
+    },
+    bubble() { for (let i = 0; i < 3; i++) tone({ freq: 300 + Math.random() * 300, to: 900, dur: 0.07, vol: 0.07, when: i * 0.09 }); },
+    magic() { [659, 784, 988, 1319, 1568, 1976].forEach((f, i) => tone({ freq: f, type: 'triangle', dur: 0.45, vol: 0.08, when: i * 0.06 })); },
   };
 
   // Gentle original music-box tune (C major pentatonic).
@@ -185,11 +210,11 @@ const Sound = (() => {
 
   function schedule() {
     if (!ctx || ctx.state !== 'running') return;
-    const spb = mode === 'party' ? 0.2 : mode === 'night' ? 0.46 : 0.3;
+    const spb = mode === 'party' ? 0.2 : mode === 'night' ? 0.46 : mode === 'moon' ? 0.38 : 0.3;
     if (nextT < ctx.currentTime - 0.05) nextT = ctx.currentTime + 0.05;
     while (nextT < ctx.currentTime + 0.3) {
       const when = nextT - ctx.currentTime;
-      const tr = mode === 'night' ? -12 : 0;
+      const tr = mode === 'night' ? -12 : mode === 'moon' ? 5 : 0;
       const m = MEL[step % MEL.length];
       if (m) {
         tone({ freq: mtof(m + tr), type: 'triangle', dur: spb * 1.6, vol: 0.05, when, bus: musicBus });
@@ -223,5 +248,5 @@ const Sound = (() => {
     return muted;
   }
 
-  return { init, play, setMode, toggleMute, get muted() { return muted; } };
+  return { init, play, setMode, toggleMute, get muted() { return muted; }, get mode() { return mode; } };
 })();

@@ -280,6 +280,17 @@ function drawBunny(c, kind, o) {
   }
   if (o.basket) { limb(c, [9, topY + 1, -6, hipY - 8], 2.5, '#b9783a'); }
 
+  // riding a magic broom (moon only)
+  if (o.broom) {
+    const by = hipY + 4;
+    setLine(c, 2.5); c.fillStyle = '#e8c35a';
+    c.beginPath(); c.moveTo(-36, by - 2); c.lineTo(-62, by - 13); c.quadraticCurveTo(-68, by + 2, -62, by + 17); c.lineTo(-36, by + 5); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(150,100,30,0.55)'; c.lineWidth = 1.5;
+    for (const dy of [-6, 1, 8]) { c.beginPath(); c.moveTo(-40, by + dy * 0.4); c.lineTo(-60, by + dy * 1.4); c.stroke(); }
+    limb(c, [-42, by + 1, 40, by - 7], 4, '#a8743f');
+    setLine(c, 2); ci(c, -37, by + 1, 3.5, '#ff6b8a');
+  }
+
   // arms
   const shY = topY + 7;
   let L, Rr;
@@ -298,6 +309,15 @@ function drawBunny(c, kind, o) {
   setLine(c, 3);
   drawBunnyHead(c, P, 0, hy, o);
   if (o.hat) drawHat(c, 4, hy - 17, o.hat, -0.12);
+  // bubble space helmet (big enough for bunny ears)
+  if (o.helmet) {
+    setLine(c, 3);
+    el(c, 0, hy - 26, 33, 57, 'rgba(180,225,255,0.25)');
+    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 4;
+    c.beginPath(); c.ellipse(0, hy - 26, 25, 48, 0, Math.PI * 1.08, Math.PI * 1.38); c.stroke();
+    setLine(c, 2.5); c.fillStyle = '#c9ced8';
+    c.beginPath(); c.roundRect(-17, topY - 3, 34, 8, 4); c.fill(); c.stroke();
+  }
   if (o.hold) drawHeld(c, o.hold, o.hold === 'bowl' ? 18 : Rr[0], o.hold === 'bowl' ? shY + 16 : Rr[1], o);
   c.restore();
 }
@@ -575,7 +595,7 @@ function drawPumpkin(c, x, y, o) {
 }
 
 // ---------------------------------------------------------------- items
-const ITEM_KINDS = new Set(['flour', 'oil', 'egg', 'milk', 'cupcake', 'olives']);
+const ITEM_KINDS = new Set(['flour', 'oil', 'egg', 'milk', 'cupcake', 'olives', 'moonflower', 'broom']);
 function drawItem(c, kind, x, y, s = 1) {
   c.save(); c.translate(x, y); c.scale(s, s); setLine(c, 3);
   switch (kind) {
@@ -621,6 +641,19 @@ function drawItem(c, kind, x, y, s = 1) {
     case 'olives':
       setLine(c, 2);
       ci(c, -6, -6, 6, '#556b2f'); ci(c, 6, -6, 6, '#5b3d5e'); ci(c, 0, -14, 6, '#6b8e23');
+      break;
+    case 'moonflower':
+      limb(c, [0, 0, 0, -16], 2, '#5fd39a');
+      c.fillStyle = 'rgba(160,255,255,0.35)'; c.beginPath(); c.arc(0, -22, 16, 0, TAU); c.fill();
+      setLine(c, 1.8);
+      for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6; el(c, Math.cos(a) * 7, -22 + Math.sin(a) * 7, 5.5, 3.6, i % 2 ? '#7ef9ff' : '#c9a6ff', a); }
+      ci(c, 0, -22, 4, '#fff7c2');
+      break;
+    case 'broom':
+      c.rotate(-0.5);
+      limb(c, [-26, -10, 28, -10], 4, '#a8743f');
+      setLine(c, 2.5); c.fillStyle = '#e8c35a';
+      c.beginPath(); c.moveTo(-24, -13); c.lineTo(-46, -24); c.quadraticCurveTo(-52, -10, -46, 4); c.lineTo(-24, -7); c.closePath(); c.fill(); c.stroke();
       break;
   }
   c.restore();

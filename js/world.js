@@ -40,6 +40,8 @@ const POS = {
   doorOutside: { x: 700, y: 690 },
 };
 const POND = { x: 1650, y: 360, rx: 250, ry: 140 };
+// the secret rocket, tucked into the top-right corner past the alpaca
+const ROCKET = { x: 2510, y: 330 };
 const CREEK = smoothPolyline([[2660, 1060], [2380, 1130], [2120, 1175], [1930, 1255], [1830, 1385], [1900, 1525], [2140, 1600], [2440, 1640], [2660, 1650]], 10);
 const FENCES = [{ ax: 80, ay: 702, bx: 540 }, { ax: 860, ay: 702, bx: 1060 }];
 
@@ -48,8 +50,8 @@ const TREES = [
   { x: 1345, y: 150, s: 0.95 },
   { x: 1960, y: 140, s: 1.05 },
   { x: 2105, y: 245, s: 0.9 },
-  { x: 2430, y: 210, s: 1.1 },
-  { x: 2490, y: 470, s: 0.95 },
+  { x: 2370, y: 150, s: 1.1 },
+  { x: 2505, y: 585, s: 0.95 },
   { x: 2040, y: 490, s: 0.85 },
   { x: 2550, y: 870, s: 0.9 },
   { x: 120, y: 905, s: 1.0 },
@@ -127,6 +129,7 @@ function buildObstacles() {
   o.push({ t: 'circle', x: OLIVE_TREE.x, y: OLIVE_TREE.y - 4, r: 14 * OLIVE_TREE.s });
   o.push({ t: 'rect', x: POS.doghouse.x - 50, y: POS.doghouse.y - 44, w: 100, h: 44 });
   o.push({ t: 'circle', x: POS.pumpkin.x, y: POS.pumpkin.y - 16, r: 40 });
+  o.push({ t: 'circle', x: ROCKET.x, y: ROCKET.y - 14, r: 30 });
   return o;
 }
 
@@ -147,6 +150,7 @@ function buildDecor() {
     if (x < 1030 && y < 730) continue;
     if (Nav.blockedAt(x, y) || distToPaths(x, y) < 44) continue;
     if (inWaterPond(x, y, -40) || creekDist(x, y) < 95) continue;
+    if (Math.hypot(x - ROCKET.x, y - ROCKET.y) < 80) continue;
     FLOWERS.push({ x, y, c: FLOWER_COLORS[(r() * FLOWER_COLORS.length) | 0], jig: null });
   }
   FLOWERS.sort((a, b) => a.y - b.y);

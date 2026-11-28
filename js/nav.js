@@ -3,7 +3,8 @@
 // The guide arrow follows the walkable path, so it bends around the pond,
 // creek, fences and house walls instead of pointing through them.
 
-const Nav = (() => {
+// One navigator per world (Earth yard and the moon).
+function createNav() {
   const CS = 25;     // grid cell size (world units)
   const INF = 20;    // how much obstacles are inflated for walking
   const M = { l: 40, r: 40, t: 50, b: 40 };   // soft world edges
@@ -15,6 +16,8 @@ const Nav = (() => {
       case 'circle': return (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r + inf) ** 2;
       case 'ellipse': { const dx = (x - o.x) / (o.rx + inf), dy = (y - o.y) / (o.ry + inf); return dx * dx + dy * dy < 1; }
       case 'seg': { const q = segClosest(x, y, o.ax, o.ay, o.bx, o.by); return Math.hypot(x - q.x, y - q.y) < o.r + inf; }
+      // everything OUTSIDE this ellipse is blocked (the edge of the moon)
+      case 'notEllipse': { const dx = (x - o.x) / (o.rx - inf), dy = (y - o.y) / (o.ry - inf); return dx * dx + dy * dy > 1; }
     }
     return false;
   }
@@ -196,6 +199,12 @@ const Nav = (() => {
         }
         break;
       }
+      case 'notEllipse': {
+        const ex = (p.x - o.x) / (o.rx - r), ey = (p.y - o.y) / (o.ry - r);
+        const k = Math.hypot(ex, ey);
+        if (k > 1) { p.x = o.x + (p.x - o.x) / k; p.y = o.y + (p.y - o.y) / k; }
+        break;
+      }
       case 'seg': {
         const q = segClosest(p.x, p.y, o.ax, o.ay, o.bx, o.by);
         let dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy);
@@ -213,4 +222,6 @@ const Nav = (() => {
   }
 
   return { build, findPath, lineClear, blockedAt, resolve, inside, CS, get obstacles() { return obs; } };
-})();
+}
+const Nav = createNav();       // the Earth yard
+const MoonNav = createNav();   // the secret moon
