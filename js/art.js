@@ -162,10 +162,11 @@ function drawBunnyHead(c, P, hx, hy, o) {
   else smile(c, hx + fx, hy + 10.5, 4, P.beard ? '#f6e3d2' : OL);
 }
 
-function drawBasket(c, x, y, items, turtle, t) {
+function drawBasket(c, x, y, items, turtle, t, helmet) {
   c.save(); c.translate(x, y);
   for (let i = 0; i < items.length; i++) drawItem(c, items[i], -9 + i * 6.5, 3 - (i % 2) * 3, 0.42);
   if (turtle) { c.save(); c.translate(1, 5); c.scale(0.5, 0.5); setLine(c, 3); ANIMAL_DRAW.turtle(c, { t, happy: true }); c.restore(); }
+  if (turtle && helmet) bubbleHelmet(c, 16.5, -3, 9, 9, 2);   // the turtle's own little space helmet
   setLine(c, 2.5);
   c.fillStyle = '#d39a55';
   c.beginPath(); c.moveTo(-15, 0); c.lineTo(15, 0); c.lineTo(12, 21); c.lineTo(-12, 21); c.closePath(); c.fill(); c.stroke();
@@ -211,9 +212,22 @@ function drawHeld(c, kind, x, y, o) {
   }
 }
 
-// o: x, y, t, facing, moving, walk, jump, pose, eyes, mouth, hat, basket, turtle, hold, stir, sit, scale
+// a clear bubble space helmet with a shine
+function bubbleHelmet(c, x, y, rx, ry, lw = 3) {
+  setLine(c, lw);
+  el(c, x, y, rx, ry, 'rgba(180,225,255,0.25)');
+  c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = Math.max(2, rx * 0.12);
+  c.beginPath(); c.ellipse(x, y, rx * 0.75, ry * 0.8, 0, Math.PI * 1.08, Math.PI * 1.38); c.stroke();
+}
+function drawBow(c, x, y, col) {
+  setLine(c, 2);
+  tri(c, x, y, x - 8, y - 5, x - 8, y + 5, col); tri(c, x, y, x + 8, y - 5, x + 8, y + 5, col);
+  ci(c, x, y, 2.6, col);
+}
+
+// o: x, y, t, facing, moving, walk, jump, pose, eyes, mouth, hat, basket, turtle, hold, stir, sit, scale, pal (colour overrides)
 function drawBunny(c, kind, o) {
-  const P = BUNNIES[kind];
+  const P = o.pal ? Object.assign({}, BUNNIES[kind], o.pal) : BUNNIES[kind];
   const s = P.s * (o.scale || 1);
   const t = o.t || 0, f = o.facing || 1;
   c.save();
@@ -241,7 +255,7 @@ function drawBunny(c, kind, o) {
     c.quadraticCurveTo(-32, hy + 30, -22, hy + 44); c.lineTo(22, hy + 44);
     c.quadraticCurveTo(32, hy + 30, 22, hy - 6); c.closePath(); c.fill(); c.stroke();
   }
-  if (o.basket) drawBasket(c, -18, topY + 10, o.basket, o.turtle, t);
+  if (o.basket) drawBasket(c, -18, topY + 10, o.basket, o.turtle, t, o.helmet);
 
   // legs and feet
   setLine(c, 3);
@@ -328,7 +342,7 @@ const SWIM_DEPTH = { goose: 12, alligator: 12 };
 
 function hen(c, x, y, o, ph) {
   const t = (o.t || 0) + ph;
-  const peck = o.moving ? 0 : Math.pow(Math.max(0, Math.sin(t * 2.2)), 6);
+  const peck = o.moving || o.helmet ? 0 : Math.pow(Math.max(0, Math.sin(t * 2.2)), 6);
   const sw = o.moving ? Math.sin((o.walk || 0) + ph) : 0;
   c.save(); c.translate(x, y);
   limb(c, [-4, -8, -5 + sw * 3, -1], 2.2, '#f2a23a');
@@ -533,6 +547,27 @@ const ANIMAL_DRAW = {
   },
 };
 
+// where each animal's head is, for its space helmet: [x, y, rx, ry] (two hens, two helmets)
+const ANIMAL_HELMET = {
+  turtle: [[32, -15, 15, 14]], goose: [[19, -62, 16, 16]], dog: [[27, -42, 23, 22]], alpaca: [[36, -110, 22, 27]],
+  alligator: [[60, -20, 33, 20]], fox: [[19, -40, 21, 21]], chickens: [[27, -36, 14, 14], [-3, -29, 14, 14]], cow: [[54, -80, 36, 33]],
+};
+
+// party dance moves (the hop/flip height itself comes in as o.lift)
+function applyDance(c, d, h, f) {
+  if (!d || d.t < 0) return;
+  const k = clamp(d.t / d.dur, 0, 1), tt = d.t;
+  switch (d.move) {
+    case 'spin': { const sx = Math.cos(k * TAU * 2); c.scale(Math.abs(sx) < 0.06 ? 0.06 : sx, 1); break; }
+    case 'flip': c.translate(0, -h * 0.5); c.rotate(-k * TAU * f); c.translate(0, h * 0.5); break;
+    case 'wiggle': c.rotate(Math.sin(tt * 12) * 0.22); break;
+    case 'squash': { const s = Math.sin(tt * 14) * 0.16; c.scale(1 + s, 1 - s); break; }
+    case 'shimmy': c.translate(Math.sin(tt * 34) * 3, 0); c.rotate(Math.sin(tt * 17) * 0.08); break;
+    case 'lean': { const s = Math.sin(tt * 4.5); c.rotate(Math.sign(s) * Math.min(1, Math.abs(s) * 3) * 0.3); break; }
+    default: break;   // hop, wave and moonwalk move the animal itself
+  }
+}
+
 function drawAnimal(c, kind, o) {
   const sc = o.scale || 1, f = o.facing || 1;
   c.save();
@@ -540,12 +575,14 @@ function drawAnimal(c, kind, o) {
   if (!o.swim && !o.noShadow) shadow(c, 0, 0, ANIMAL_SHADOW[kind] * sc);
   const bob = o.moving ? Math.abs(Math.sin(o.walk || 0)) * 3 : 0;
   c.translate(0, -((o.lift || 0) + bob));
+  if (o.dance) applyDance(c, o.dance, (o.danceH || 60) * sc, f);
   c.scale(sc * f, sc);
   const D = o.swim ? SWIM_DEPTH[kind] || 10 : 0;
   if (o.swim) { c.translate(0, D); c.beginPath(); c.rect(-220, -400, 440, 400 - D); c.clip(); }
   setLine(c, 3);
   const a = ANIMAL_DRAW[kind](c, o);
   if (o.hat && a) drawHat(c, a.x, a.y + 4, o.hat, -0.2, 0.85);
+  if (o.helmet) for (const h of ANIMAL_HELMET[kind]) bubbleHelmet(c, h[0], h[1], h[2], h[3]);
   c.restore();
   if (o.swim) {
     c.save();
@@ -554,6 +591,109 @@ function drawAnimal(c, kind, o) {
     c.beginPath(); c.ellipse(o.x, o.y, r, 7, 0, 0, TAU); c.stroke();
     c.restore();
   }
+}
+
+// ---------------------------------------------------------------- Sarah under a witch spell (moon only)
+// A pony and a kitten that are still clearly Sarah: her black hair, her pink, her helmet and basket.
+function drawPony(c, o) {
+  const t = o.t || 0, f = o.facing || 1, s = o.scale || 1;
+  const sw = o.moving ? Math.sin(o.walk || 0) : 0;
+  const FUR = '#fffaf5', FAR = '#eee4dc', MANE = '#1f1b1d', HOOF = '#7a5646', PINK = o.cloth || '#ff8ab3';
+  c.save(); c.translate(o.x, o.y);
+  if (!o.noShadow) shadow(c, 0, 0, 46 * s, 10 * s);
+  c.translate(0, -(o.jump || 0) - (o.moving ? Math.abs(Math.sin(o.walk || 0)) * 9 : 0));
+  c.scale(f * s, s);
+  setLine(c, 3);
+  const leg = (lx, d, w, col) => {
+    const fx = lx + sw * d * 10;
+    limb(c, [lx, -42, fx, -6], w, col); setLine(c, 2.5); el(c, fx, -4, 7, 4.5, HOOF); setLine(c, 3);
+  };
+  leg(-24, 1, 9, FAR); leg(20, -1, 9, FAR);
+  c.save(); c.translate(-38, -58); c.rotate(-0.35 + Math.sin(t * 4) * 0.15 + sw * 0.2);
+  c.fillStyle = MANE; c.beginPath(); c.moveTo(2, -6); c.quadraticCurveTo(-26, -6, -22, 30); c.quadraticCurveTo(-14, 22, -8, 32); c.quadraticCurveTo(-2, 14, 6, 6); c.closePath(); c.fill(); c.stroke();
+  c.restore();
+  el(c, 0, -52, 41, 21, FUR);
+  c.fillStyle = PINK; c.beginPath(); c.roundRect(-18, -74, 32, 22, 7); c.fill(); c.stroke();
+  c.fillStyle = '#ffd6e6'; for (const [dx, dy] of [[-10, -66], [2, -60], [6, -69]]) { c.beginPath(); c.arc(dx, dy, 2.3, 0, TAU); c.fill(); }
+  leg(-14, -1, 9.5, FUR); leg(30, 1, 9.5, FUR);
+  if (o.basket) drawBasket(c, -4, -84, o.basket, o.turtle, t, o.helmet);
+  limb(c, [24, -62, 34, -80, 40, -94], 19, FUR);
+  blobs(c, [[23, -72, 5.5], [26, -81, 6], [29, -90, 6], [33, -98, 5.5]], MANE, 5);
+  const hb = o.moving ? 0 : Math.sin(t * 1.6) * 1.5;
+  c.save(); c.translate(48, -100 + hb);
+  setLine(c, 2.5);
+  tri(c, -10, -8, -8, -26, 0, -12, FUR); tri(c, -2, -12, 6, -27, 8, -10, FUR);
+  tri(c, -8, -12, -7.5, -21, -3, -14, '#ffb3c7', false); tri(c, 1, -13, 5.5, -22, 5.5, -12, '#ffb3c7', false);
+  setLine(c, 3);
+  el(c, 0, 0, 16, 14, FUR);
+  el(c, 12, 7, 12, 9.5, '#ffe3ea');
+  ci(c, 17, 4, 1.7, OL, false);
+  eyeDot(c, 3, 0, 3.3, o.eyes);
+  el(c, 3, 8, 4, 2.5, 'rgba(255,120,150,0.4)', 0, false);
+  smile(c, 13, 11, 3.5);
+  // Sarah's black bangs between the ears, with a pink bow
+  c.fillStyle = MANE; c.lineWidth = 2.5; c.strokeStyle = OL;
+  c.beginPath(); c.moveTo(-10, -10); c.quadraticCurveTo(-4, -19, 6, -13); c.quadraticCurveTo(5, -7, 0, -8);
+  c.quadraticCurveTo(-4, -5, -7, -8); c.quadraticCurveTo(-10, -6, -10, -10); c.closePath(); c.fill(); c.stroke();
+  drawBow(c, -10, -15, PINK);
+  c.restore();
+  if (o.helmet) bubbleHelmet(c, 50, -106, 30, 31);
+  c.restore();
+}
+
+function drawKitty(c, o) {
+  const t = o.t || 0, f = o.facing || 1, s = o.scale || 1;
+  const sw = o.moving ? Math.sin(o.walk || 0) : 0;
+  const FUR = '#fffaf5', FAR = '#eee4dc', HAIR = '#1f1b1d', PINK = o.cloth || '#ff8ab3';
+  c.save(); c.translate(o.x, o.y);
+  if (!o.noShadow) shadow(c, 0, 0, 30 * s, 8 * s);
+  c.translate(0, -(o.jump || 0) - (o.moving ? Math.abs(Math.sin(o.walk || 0)) * 4 : 0));
+  c.scale(f * s, s);
+  setLine(c, 3);
+  const tw = Math.sin(t * 3) * 6;
+  limb(c, [-20, -22, -34, -28, -36, -46, -28 + tw, -56], 7, FUR);
+  for (const [lx, d] of [[-14, 1], [12, -1]]) limb(c, [lx, -18, lx + sw * d * 5, -4], 6.5, FAR);
+  el(c, 0, -22, 23, 12.5, FUR);
+  for (const [lx, d] of [[-8, -1], [17, 1]]) {
+    const fx = lx + sw * d * 5;
+    limb(c, [lx, -18, fx, -4], 7, FUR); setLine(c, 2.5); el(c, fx + 2, -3, 5.5, 3.5, FUR); setLine(c, 3);
+  }
+  if (o.basket) { c.save(); c.translate(-6, -44); c.scale(0.75, 0.75); drawBasket(c, 0, 0, o.basket, o.turtle, t, o.helmet); c.restore(); }
+  setLine(c, 2.5); el(c, 18, -29, 9, 3.5, PINK, -0.3); ci(c, 21, -25, 2.8, '#ffd23f');
+  c.save(); c.translate(22, -42);
+  setLine(c, 2.5);
+  tri(c, -13, -4, -11, -23, -2, -11, FUR); tri(c, 2, -11, 11, -23, 13, -4, FUR);
+  tri(c, -10.5, -8, -9.5, -18, -5, -11, '#ffb3c7', false); tri(c, 5, -11, 9.5, -18, 10.5, -8, '#ffb3c7', false);
+  setLine(c, 3);
+  ci(c, 0, 0, 14, FUR);
+  c.fillStyle = HAIR; c.lineWidth = 2.5; c.strokeStyle = OL;
+  c.beginPath(); c.arc(0, 0, 14.5, Math.PI * 1.1, Math.PI * 1.9);
+  c.lineTo(9, -6); c.lineTo(5, -3); c.lineTo(1, -7); c.lineTo(-3, -3); c.lineTo(-7, -7); c.lineTo(-11, -4);
+  c.closePath(); c.fill(); c.stroke();
+  eyeDot(c, -5, 2, 2.6, o.eyes); eyeDot(c, 6, 2, 2.6, o.eyes);
+  el(c, -9, 7, 3.5, 2.2, 'rgba(255,120,150,0.4)', 0, false); el(c, 10, 7, 3.5, 2.2, 'rgba(255,120,150,0.4)', 0, false);
+  tri(c, -1, 6, 3, 6, 1, 8.5, '#ff8fa8', false);
+  c.strokeStyle = OL; c.lineWidth = 1.8;
+  c.beginPath(); c.moveTo(1, 8.5); c.quadraticCurveTo(-1, 11.5, -3.5, 10); c.moveTo(1, 8.5); c.quadraticCurveTo(3, 11.5, 5.5, 10); c.stroke();
+  c.lineWidth = 1.2;
+  for (const sx of [-1, 1]) for (const dy of [-1.5, 2]) { c.beginPath(); c.moveTo(sx * 9 + 1, 7 + dy * 0.5); c.lineTo(sx * 20 + 1, 5 + dy * 1.5); c.stroke(); }
+  c.restore();
+  if (o.helmet) bubbleHelmet(c, 22, -46, 23, 24);
+  c.restore();
+}
+
+const RAINBOW = ['#ff5c6c', '#ff9f43', '#ffd23f', '#7bd88f', '#5ab8ff', '#b48bff'];
+function drawRainbowArc(c, x, y, r, k = 1) {
+  if (k <= 0.01) return;
+  c.save(); c.translate(x, y); c.scale(k, k);
+  const bw = r * 0.1, q = r / 90, olw = Math.max(2, 5 * q);
+  c.lineCap = 'butt';
+  c.strokeStyle = OL; c.lineWidth = bw * 6 + olw;
+  c.beginPath(); c.arc(0, 0, r - bw * 2.5, Math.PI, TAU); c.stroke();
+  RAINBOW.forEach((col, i) => { c.strokeStyle = col; c.lineWidth = bw + 0.6; c.beginPath(); c.arc(0, 0, r - i * bw, Math.PI, TAU); c.stroke(); });
+  const m = r - bw * 2.5;
+  for (const sx of [-1, 1]) blobs(c, [[sx * m - 12 * q, -4 * q, 12 * q], [sx * m + 10 * q, -6 * q, 13 * q], [sx * m, -14 * q, 14 * q]], '#ffffff', olw);
+  c.restore();
 }
 
 function foxHeadFront(c, x, y, happy) {

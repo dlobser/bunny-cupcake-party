@@ -121,8 +121,8 @@ function followPath(o, dt, speed) {
   }
   return o.pi >= o.path.length;
 }
-function trailPoint(d) {
-  const tr = G.trail, p = G.player;
+function trailPoint(d, tr = G.trail) {
+  const p = G.player;
   let acc = 0, prev = { x: p.x, y: p.y };
   for (let i = 0; i < tr.length; i++) {
     const q = tr[i], seg = Math.hypot(q.x - prev.x, q.y - prev.y);
@@ -249,6 +249,20 @@ const CUTS = {
         for (const a of G.list) a.facing = a.x < TABLE.x ? 1 : -1;
       }
       if (at(1.9)) { Sound.play('fanfare'); Sound.play('confetti'); confetti(700, 380, 60, 260); }
+      // dance moves everyone does together (in between, each animal picks its own)
+      const group = (time, move, dur, delay) => {
+        if (!at(time)) return;
+        G.list.forEach((a, i) => { if (a.state === 'party') setDance(a, move, dur, delay ? delay(a, i) : 0); });
+        if (move === 'flip') { Sound.play('boing'); Sound.play('confetti'); confetti(700, 380, 30, 260); }
+      };
+      const byX = a => ((a.x - 480) / 450) * 0.9;   // "the wave", left to right
+      group(1.9, 'hop', 1.4);
+      group(5.0, 'flip', 0.9);
+      group(13.7, 'wave', 0.6, byX);
+      group(15.7, 'spin', 1.4);
+      group(17.4, 'flip', 0.9, (a, i) => i * 0.15);
+      group(19.2, 'wave', 0.6, byX);
+      group(20.4, 'moonwalk', 1.8);
       // Daddy's big hug, then he goes to his seat across the table
       if (at(3.0)) {
         d.pose = 'hug'; d.hold = null; p.pose = 'hug'; p.eyes = 'happy';
@@ -372,9 +386,48 @@ function endParty() {
   p.sit = false; p.pose = null; p.hold = null;
   d.sit = false; d.pose = null; d.hold = 'flower'; d.state = 'idle';   // updateDad sends him to the bedroom
   G.trail = [];
-  for (const a of G.list) if (a.state === 'party') a.state = 'join';
+  for (const a of G.list) { a.dance = null; if (a.state === 'party') a.state = 'join'; }
   startBedtime();
   endCut();
+}
+
+// ------------------------------------------------------------------ party dancing
+const DANCE_MOVES = ['hop', 'spin', 'flip', 'wiggle', 'squash', 'moonwalk', 'shimmy', 'lean'];
+function setDance(a, move, dur, delay = 0) { a.dance = { move, t: -delay, dur }; }
+// one animal dancing at the party (the drawing adds the spins and wiggles); returns how high it is off the ground
+function partyDance(a, dt) {
+  const ct = G.cut && G.cut.name === 'party' ? G.cut.t : 99;
+  const home = PARTY_POS[a.kind];
+  if (ct < 1.85 || !home) { a.dance = null; return 0; }
+  a.x = home.x;
+  const eatT = 6.6 + G.list.indexOf(a) * 0.85;   // stop to eat its cupcake
+  if (ct > eatT - 0.35 && ct < eatT + 1.0) { a.dance = null; return 0; }
+  let d = a.dance;
+  if (!d || d.t >= d.dur) {
+    let m = pick(DANCE_MOVES);
+    if (d && m === d.move) m = DANCE_MOVES[(DANCE_MOVES.indexOf(m) + 1) % DANCE_MOVES.length];
+    setDance(a, m, m === 'flip' ? 0.9 : rand(1.6, 2.4));
+    d = a.dance;
+    if (m === 'flip') Sound.play('boing');
+  }
+  d.t += dt;
+  if (d.t < 0) return 0;
+  const k = clamp(d.t / d.dur, 0, 1), tt = d.t;
+  if (Math.random() < dt * 0.7) spawn('note', a.x + rand(-15, 15), a.y, { z: a.def.h + 20, vz: 45, vx: rand(-25, 25), life: 1.3, color: pick(COLORS) });
+  switch (d.move) {
+    case 'hop': {
+      const f = Math.floor(tt * 2.2);
+      if (f !== d.f) { d.f = f; a.facing *= -1; }
+      return Math.abs(Math.sin(tt * 9)) * 22;
+    }
+    case 'wave': return Math.sin(Math.PI * clamp(tt / 0.5, 0, 1)) * 34;
+    case 'flip': return Math.sin(Math.PI * k) * (a.def.h * 0.9 + 30);
+    case 'spin': return Math.abs(Math.sin(tt * 6)) * 8;
+    case 'moonwalk': a.x = home.x - a.facing * Math.sin(Math.PI * k) * 46; return 0;
+    case 'squash': return Math.max(0, Math.sin(tt * 14)) * 6;
+    case 'lean': return Math.abs(Math.sin(tt * 9)) * 6;
+    default: return 0;
+  }
 }
 
 function startBedtime() {
@@ -560,10 +613,12 @@ function updateAnimal(a, dt) {
       break;
     }
     case 'basket': a.x = p.x; a.y = p.y; break;
-    case 'party': break;
+    case 'party': lift += partyDance(a, dt); break;
+    case 'rocket': lift = a.hopZ || 0; break;   // hopping into (or out of) the rocket for the moon trip
     case 'sleep': break;
   }
   a.lift = lift;
+  a.flap = a.flap || (a.kind === 'goose' && !!a.dance && a.dance.t > 0);
   const dx = a.x - ox, dy = a.y - oy;
   const sp = dt > 0 ? Math.hypot(dx, dy) / dt : 0;
   a.moving = sp > 14 && a.state !== 'entrance' && a.state !== 'basket';
@@ -733,20 +788,19 @@ function updatePlayer(dt, mv) {
     const a = Math.atan2(iy, ix), d = angleDiff(a, G.guide.dir);
     if (Math.abs(d) < 1.0) { const na = a + d * 0.3; ix = Math.cos(na) * m; iy = Math.sin(na) * m; }
   }
-  const onMoon = G.scene === 'moon', flying = onMoon && G.moon.broom;
-  const speed = flying ? 250 : SPEED;   // the magic broom is fast
+  const onMoon = G.scene === 'moon';
+  const mm = onMoon ? moonMove() : { speed: SPEED, free: false };   // witch spells change how she moves
   const k = 1 - Math.exp(-10 * dt);
-  p.vx += (ix * speed - p.vx) * k; p.vy += (iy * speed - p.vy) * k;
+  p.vx += (ix * mm.speed - p.vx) * k; p.vy += (iy * mm.speed - p.vy) * k;
   const ox = p.x, oy = p.y;
   p.x += p.vx * dt; p.y += p.vy * dt;
-  if (flying) keepOnMoon(p);            // flies right over craters
+  if (mm.free) keepOnMoon(p);           // flying (or giant) goes right over craters
   else curNav().resolve(p, p.r);
   const real = Math.hypot(p.x - ox, p.y - oy) / Math.max(dt, 1e-4);
   p.moving = real > 18 && m > 0.05;
   if (p.moving) p.walk += (real * dt) / 15;
   if (Math.abs(p.vx) > 14 && m > 0.05) p.facing = p.vx > 0 ? 1 : -1;
-  if (onMoon) return;                   // the conga trail only lives on Earth
-  const tr = G.trail;
+  const tr = onMoon ? G.moonTrail : G.trail;   // the friend who came along follows this on the moon
   if (!tr.length || Math.hypot(tr[0].x - p.x, tr[0].y - p.y) > 5) { tr.unshift({ x: p.x, y: p.y }); if (tr.length > 400) tr.length = 400; }
 }
 
@@ -770,7 +824,7 @@ function checkInteractions() {
     if (G.items.milk === 'todo' && dist(p, cw) < cw.def.touchR) getMilk();
   }
   for (const a of G.list) {
-    if (['follow', 'join', 'basket', 'entrance', 'party'].includes(a.state)) continue;
+    if (['follow', 'join', 'basket', 'entrance', 'party', 'rocket'].includes(a.state)) continue;
     const r = isInPumpkin(a) ? 88 : a.def.touchR;
     if (dist(p, a) < r) bumpAnimal(a);
   }
@@ -863,7 +917,8 @@ function updateCamera(dt, snap = false) {
     zt = f.fit ? Math.min(view.w / f.fit.w, view.h / f.fit.h) : view.baseZoom;
     if (f.zoom) zt *= f.zoom;
   } else if (G.scene === 'earth' && (G.phase === 'title' || G.phase === 'sleep' || p.inBed)) { tx = 400; ty = 330; }
-  else { tx = p.x; ty = p.y - 45 - (G.scene === 'moon' && G.moon.broom ? 26 : 0); }
+  else if (G.scene === 'moon') { const mc = moonCam(); tx = p.x; ty = p.y - 45 - mc.dy; zt *= mc.zoom; }   // flying or giant
+  else { tx = p.x; ty = p.y - 45; }
   const k = snap ? 1 : 1 - Math.exp(-4 * dt), kz = snap ? 1 : 1 - Math.exp(-2.5 * dt);
   const cam = G.cam, WD = G.scene === 'moon' ? MOON : WORLD;
   cam.zoom += (zt - cam.zoom) * kz;
@@ -1041,6 +1096,14 @@ function drawParticles(c) {
         c.beginPath(); c.arc(x, y, q.size * (1 + (q.max - q.life) * 1.2), 0, TAU); c.fill();
         c.restore(); break;
       }
+      case 'spark': {   // firework sparks: a glowing dot with a short streak behind it
+        const r = q.size * (0.55 + 0.45 * a);
+        c.strokeStyle = q.color; c.lineWidth = r * 1.1; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x - q.vx * 0.06, y + q.vz * 0.06); c.stroke();
+        c.fillStyle = q.color; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+        c.globalAlpha = a * 0.35; c.beginPath(); c.arc(x, y, r * 2.6, 0, TAU); c.fill();
+        break;
+      }
       case 'note': {    // dancing music notes
         c.fillStyle = q.color; c.strokeStyle = q.color; c.lineWidth = 2.5;
         c.beginPath(); c.ellipse(x, y, 5, 4, -0.4, 0, TAU); c.fill();
@@ -1105,7 +1168,7 @@ function drawPlayerBubble(c) {
 function drawBalloons(c) {
   const t = G.t;
   for (const a of G.list) {
-    if (!a.invited || a.state === 'basket' || a.state === 'entrance') continue;
+    if (!a.invited || a.state === 'basket' || a.state === 'entrance' || a.hidden) continue;
     const inP = isInPumpkin(a);
     const lift = a.lift || 0;
     const ax = inP ? a.x + 8 : a.x + (a.def.bx || 0) * a.facing * 0.7;
@@ -1156,13 +1219,14 @@ function render() {
   L.push({ y: COUNTER.y + COUNTER.h, fn: () => drawCounter(c, COUNTER) });
   L.push({ y: TABLE.y, fn: () => drawTable(c, TABLE, G.plate, G.cups) });
   for (const ch of CHAIRS) L.push({ y: ch.y - 4, fn: () => drawChair(c, ch.x, ch.y) });
-  add(ROCKET.x, ROCKET.y, () => drawRocket(c, ROCKET.x, ROCKET.y, Object.assign({ pad: true, pilot: p.hidden }, G.rocket), t));
+  add(ROCKET.x, ROCKET.y, () => drawRocket(c, ROCKET.x, ROCKET.y, Object.assign({ pad: true, pilot: p.hidden, pal: palInRocket() ? G.pal.kind : null }, G.rocket), t));
 
   for (const a of G.list) {
-    if (a.state === 'basket' || (a.kind === 'fox' && foxIn)) continue;
+    if (a.state === 'basket' || a.hidden || (a.kind === 'fox' && foxIn)) continue;
     add(a.x, a.y, () => drawAnimal(c, a.kind, {
       x: a.x, y: a.y, t: a.t, facing: a.facing, moving: a.moving, walk: a.walk, lift: a.lift, swim: a.swim,
       happy: a.happy, sleep: a.sleepy, hat: a.hat, flap: a.flap, grin: G.t - a.grinT < 2.5 || a.state === 'party', mouth: a.kind === 'cow' && G.t - (a.mooT || -9) < 1.1,
+      dance: a.dance, danceH: a.def.h,
     }));
   }
   if (!p.inBed && !p.hidden) {
@@ -1490,7 +1554,8 @@ function boot() {
   buildDecor();
   G.scene = 'earth';
   G.rocket = { lift: 0, shake: 0, door: 0, flame: false };
-  G.moon = makeMoon();   // the moon remembers its flowers and the broom between visits
+  G.moon = makeMoon();   // the moon remembers its flowers between visits
+  G.moonTrail = []; G.pal = null;
   resetWorld();
   resize();
   updateCamera(0, true);
@@ -1512,7 +1577,8 @@ function boot() {
       if (e.key === '4') { for (const a of G.list) if (!a.joined) joinFriend(a); }
       if (e.key === '5') { G.freeT = 69; }
       if (e.key === '6' && G.scene === 'earth') { G.player.x = ROCKET.x - 90; G.player.y = ROCKET.y + 40; }
-      if (e.key === '7') { G.moon.broom = true; }
+      if (e.key === '7' && G.scene === 'moon' && !G.cut) startSpell(nextSpell(G.moon));   // cast the next spell
+      if (e.key === '8' && G.scene === 'moon') G.moon.basket = ['moonflower', 'moonflower', 'moonflower'];
     });
   }
   let last = performance.now();

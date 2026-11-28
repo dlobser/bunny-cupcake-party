@@ -199,6 +199,23 @@ const Sound = (() => {
     },
     bubble() { for (let i = 0; i < 3; i++) tone({ freq: 300 + Math.random() * 300, to: 900, dur: 0.07, vol: 0.07, when: i * 0.09 }); },
     magic() { [659, 784, 988, 1319, 1568, 1976].forEach((f, i) => tone({ freq: f, type: 'triangle', dur: 0.45, vol: 0.08, when: i * 0.06 })); },
+    // --- witch spells
+    poof() { noise({ freq: 900, to: 250, Q: 1, dur: 0.35, vol: 0.14 }); tone({ freq: 300, to: 700, dur: 0.12, vol: 0.08 }); },
+    neigh() {
+      tone({ freq: 500, slide: [[900, 0.12], [760, 0.5], [420, 0.85]], type: 'sawtooth', dur: 0.9, vol: 0.09, vib: [22, 40], filter: { type: 'bandpass', freq: 1400, Q: 1.5 } });
+    },
+    clop() { tone({ freq: 900 + Math.random() * 200, to: 500, type: 'triangle', dur: 0.05, vol: 0.07, filter: { type: 'bandpass', freq: 1200, Q: 3 } }); },
+    meow() {
+      tone({ freq: 620, slide: [[880, 0.12], [700, 0.35], [520, 0.5]], type: 'triangle', dur: 0.55, vol: 0.13, vib: [7, 10], filter: { type: 'lowpass', freq: 2400 } });
+    },
+    grow() { tone({ freq: 160, to: 640, type: 'sawtooth', dur: 0.7, vol: 0.07, vib: [8, 20], filter: { type: 'lowpass', freq: 1200 } }); },
+    shrink() { tone({ freq: 640, to: 200, type: 'sawtooth', dur: 0.5, vol: 0.06, vib: [8, 20], filter: { type: 'lowpass', freq: 1400 } }); },
+    stomp() { tone({ freq: 90, to: 38, dur: 0.25, vol: 0.2 }); noise({ ftype: 'lowpass', freq: 300, dur: 0.18, vol: 0.1 }); },
+    whistle() { tone({ freq: 700, to: 1900, dur: 0.6, vol: 0.035, vib: [12, 20] }); },
+    boom() {
+      noise({ ftype: 'lowpass', freq: 900, to: 120, dur: 0.7, vol: 0.2 });
+      for (let i = 0; i < 7; i++) noise({ ftype: 'highpass', freq: 4000, dur: 0.03, vol: 0.05, when: 0.15 + Math.random() * 0.6 });
+    },
   };
 
   // Gentle original music-box tune (C major pentatonic).
