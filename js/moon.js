@@ -477,26 +477,126 @@ function drawSpaceTrip(c, k, dir, tt) {
   const dx = lerp(W * 0.64, W * 0.5, e), dy = lerp(H * 0.13, H * -0.05, e), dr = lerp(m * 0.05, m * 0.82, e * e);
   if (fromEarth) { drawEarthPlanet(c, ox, oy, orr, t); drawMoonPlanet(c, dx, dy, dr); }
   else { drawMoonPlanet(c, ox, oy, orr); drawEarthPlanet(c, dx, dy, dr, t); }
-  // the rocket zooming along, with Sarah waving from the window
-  const rs = m / 640;
-  const rx = W * 0.5 + Math.sin(tt * 3) * 8 * rs, ry = H * 0.66 - e * H * 0.06;
-  c.save(); c.translate(rx, ry); c.rotate(Math.sin(tt * 2.2) * 0.06); c.scale(rs * 1.1, rs * 1.1);
+  // the rocket zooming along, with Sarah waving from the window (and the friend in a big porthole beside it)
+  const rs = m / 640, PW = G.pal ? palWindowGeom() : null;
+  const rx = W * (PW && PW.side ? 0.42 : 0.5) + Math.sin(tt * 3) * 8 * rs, ry = H * (PW && !PW.side ? 0.56 : 0.66) - e * H * 0.06;
+  const rot = Math.sin(tt * 2.2) * 0.06;
+  c.save(); c.translate(rx, ry); c.rotate(rot); c.scale(rs * 1.1, rs * 1.1);
   c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 3;
   for (const lx of [-50, 50, -70, 70]) { const ph = (tt * 3 + lx) % 1; c.beginPath(); c.moveTo(lx, -150 + ph * 220); c.lineTo(lx, -110 + ph * 220); c.stroke(); }
   drawRocket(c, 0, 0, { flame: true, pilot: true, noShadow: true, pal: G.pal ? G.pal.kind : null }, t);
   c.restore();
+  if (PW) drawPalWindow(c, PW, rx, ry, rot, rs * 1.1, tt, dir);
   if (k > 0.86) { c.fillStyle = `rgba(255,255,255,${(k - 0.86) / 0.14})`; c.fillRect(0, 0, W, H); }
+}
+
+// The friend's big window during the trip. Landscape: to the right of the rocket; portrait: below it.
+function palWindowGeom() {
+  const W = view.w, H = view.h, m = Math.min(W, H);
+  const br = clamp(m * 0.13, 40, 100), ar = br * 0.42, span = br * 1.13 + 10 + ar;
+  if (W > H * 1.15) return { side: true, bx: W * 0.76, by: H * 0.42, br, ar, span };
+  return { side: false, bx: W * 0.5, by: H - br * 1.6 - 14, br, ar, span };
+}
+const canChoosePal = () => G.scene === 'trip' && G.trip.dir === 'up' && !!G.pal && !!G.palChoices && G.palChoices.length > 1;
+function drawSideArrow(c, x, y, r, side) {
+  c.save(); c.translate(x, y); c.scale(side, 1);
+  c.beginPath(); c.moveTo(r, 0); c.lineTo(-r * 0.6, -r * 0.85); c.lineTo(-r * 0.6, r * 0.85); c.closePath();
+  c.lineJoin = 'round'; c.lineWidth = Math.max(3, r * 0.16); c.strokeStyle = OL; c.fillStyle = '#ffd23f'; c.fill(); c.stroke();
+  c.restore();
+}
+function drawPalWindow(c, g, rx, ry, rot, sc, tt, dir) {
+  const T = G.trip, P = G.pal, t = G.t;
+  const pop = easeOutBack(clamp(tt / 0.35, 0, 1));
+  if (pop <= 0.01) return;
+  const { bx, by } = g, br = g.br * pop;
+  // a magnifier cone from the rocket's little top window to the big one
+  const sx = rx + Math.sin(rot) * 177 * sc, sy = ry - Math.cos(rot) * 177 * sc, sr = 14 * sc;
+  const dx = bx - sx, dy = by - sy, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
+  c.fillStyle = 'rgba(255,255,255,0.14)';
+  c.beginPath(); c.moveTo(sx + nx * sr, sy + ny * sr); c.lineTo(bx + nx * br, by + ny * br); c.lineTo(bx - nx * br, by - ny * br); c.lineTo(sx - nx * sr, sy - ny * sr); c.closePath(); c.fill();
+  c.save(); c.translate(bx, by);
+  const lw = Math.max(2.5, br * 0.05);
+  c.fillStyle = '#aab4c3'; c.beginPath(); c.arc(0, 0, br * 1.13, 0, TAU); c.fill();
+  c.lineWidth = lw; c.strokeStyle = OL; c.stroke();
+  c.fillStyle = '#d8dde6';
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; c.beginPath(); c.arc(Math.cos(a) * br * 1.065, Math.sin(a) * br * 1.065, br * 0.03, 0, TAU); c.fill(); }
+  // the glass, with the friend inside (pops in when it changes)
+  c.save(); c.beginPath(); c.arc(0, 0, br, 0, TAU); c.clip();
+  const gl = c.createLinearGradient(0, -br, 0, br); gl.addColorStop(0, '#c4e8ff'); gl.addColorStop(1, '#8fcdf7');
+  c.fillStyle = gl; c.fillRect(-br, -br, 2 * br, 2 * br);
+  const sw = T.swapT != null ? clamp((t - T.swapT) / 0.3, 0, 1) : 1;
+  const s = (0.55 + 0.45 * easeOutBack(sw)) * (1 + Math.sin(t * 4) * 0.02), isz = br * 2 * s;
+  c.drawImage(getIcon(P.kind), -isz / 2, -isz / 2 + br * 0.08 + Math.sin(t * 3) * br * 0.03, isz, isz);
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = br * 0.07; c.lineCap = 'round';
+  c.beginPath(); c.arc(0, 0, br * 0.8, 3.5, 4.4); c.stroke();
+  c.lineWidth = lw; c.strokeStyle = OL; c.beginPath(); c.arc(0, 0, br, 0, TAU); c.stroke();
+  if (sw < 1) {
+    c.globalAlpha = 1 - sw;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, rr = br * (0.95 + sw * 0.5); drawStar(c, Math.cos(a) * rr, Math.sin(a) * rr, br * 0.1, COLORS[i % COLORS.length]); }
+    c.globalAlpha = 1;
+  }
+  // on the way up, arrows to pick a different friend, and dots for how many there are
+  const n = G.palChoices ? G.palChoices.length : 0;
+  if (dir === 'up' && n > 1) {
+    for (const side of [-1, 1]) {
+      const pressed = T.swapT != null && T.swapDir === side && t - T.swapT < 0.2;
+      const nudge = Math.max(0, Math.sin(t * 5)) * g.ar * 0.15;
+      drawSideArrow(c, side * (g.span + nudge), 0, g.ar * pop * (pressed ? 1.25 : 1), side);
+    }
+    const cur = G.palChoices.indexOf(P.a), gap = br * 0.24;
+    setLine(c, Math.max(1.5, br * 0.025));
+    for (let i = 0; i < n; i++) ci(c, (i - (n - 1) / 2) * gap, br * 1.13 + br * 0.24, br * (i === cur ? 0.08 : 0.055), i === cur ? '#ffd23f' : '#ffffff');
+  }
+  c.restore();
+}
+// taps on the arrows (or the window) switch friends too
+function tripHitRects() {
+  if (!canChoosePal()) return [];
+  const g = palWindowGeom();
+  return [
+    { id: 'palPrev', dir: -1, x: g.bx - g.span, y: g.by, r: g.ar * 1.3 },
+    { id: 'palNext', dir: 1, x: g.bx + g.span, y: g.by, r: g.ar * 1.3 },
+    { id: 'palWin', dir: 1, x: g.bx, y: g.by, r: g.br },
+  ];
+}
+// swap the friend coming along for the next (dir 1) or previous (dir -1) one
+function cyclePal(dir) {
+  if (!canChoosePal()) return;
+  const T = G.trip, opts = G.palChoices, P = G.pal, old = P.a;
+  const a = opts[(opts.indexOf(old) + dir + opts.length) % opts.length];
+  if (a === old) return;
+  if (!P.basket) {   // the old friend stays home on Earth, back where it was
+    old.state = P.prevState; old.hidden = false; old.hopZ = 0;
+    if (old.hx0 != null) { old.x = old.hx0; old.y = old.hy0; }
+  }
+  const N = makePal(a);
+  N.inRocket = true; N.hidden = true;
+  if (!N.basket) { a.hx0 = a.x; a.hy0 = a.y; a.state = 'rocket'; a.hopZ = 0; a.hidden = true; a.x = ROCKET.x; a.y = ROCKET.y + 6; }
+  G.pal = N;
+  T.swapT = G.t; T.swapDir = dir;
+  Sound.play('pop'); Sound.play(a.def.sound);
 }
 
 function startTrip(dir) {
   G.cut = null;
   G.scene = 'trip';
-  G.trip = { dir, t: 0, dur: 2.2 };
+  // a little longer on the way up when there's a friend to choose
+  G.trip = { dir, t: 0, dur: dir === 'up' && G.pal && G.palChoices && G.palChoices.length > 1 ? 3.4 : 2.2, armed: false, holdDir: 0, rep: 0, swapT: null, swapDir: 0 };
   G.particles = []; G.flying = [];
 }
-function updateTrip(dt) {
+function updateTrip(dt, mv) {
   const T = G.trip;
   T.t += dt;
+  // holding left or right cycles through the friends (only after the stick has been let go once,
+  // since Sarah usually walks into the rocket still holding right)
+  if (canChoosePal() && mv) {
+    const hx = Math.abs(mv.x) > 0.5 && Math.abs(mv.x) > Math.abs(mv.y) ? Math.sign(mv.x) : 0;
+    if (!T.armed) { if (mv.mag < 0.3) T.armed = true; }
+    else if (hx && hx !== T.holdDir) { cyclePal(hx); T.holdDir = hx; T.rep = 0.55; }
+    else if (hx) { T.rep -= dt; if (T.rep <= 0) { cyclePal(hx); T.rep = 0.45; } }
+    else T.holdDir = 0;
+  }
   if (T.t >= T.dur) { if (T.dir === 'up') arriveMoon(); else arriveEarth(); }
 }
 function renderTrip() {
@@ -513,7 +613,7 @@ function arriveMoon() {
   p.hidden = true; p.x = MOON_ROCKET.x; p.y = MOON_ROCKET.y + 10; p.jump = 0; p.pose = null; p.vx = p.vy = 0;
   M.rocket = { lift: 700, shake: 0, door: 0, flame: true };
   M.spell = null; M.spellOut = null; M.fw = []; M.flash = null; M.shake = 0;
-  G.moonTrail = [];
+  G.moonTrail = []; G.palChoices = null;
   const P = G.pal;
   if (P) { P.x = MOON_ROCKET.x; P.y = MOON_ROCKET.y + 10; P.hidden = true; P.inRocket = true; P.lift = 0; P.moving = false; }
   G.whiteFlash = G.t; G.camFocus = null; G.guide.path = null; G.guide.dirS = null;
@@ -574,13 +674,17 @@ function rocketLand(t, R, pos, out) {
 // on Earth the turtle rides in Sarah's basket; on the moon every friend hops along in its own helmet
 const palHops = () => !!G.pal && (G.scene === 'moon' || !G.pal.basket);
 const palInRocket = () => !!G.pal && (G.pal.basket && G.scene === 'earth' ? G.player.hidden : G.pal.inRocket);
+function makePal(a) {
+  return { kind: a.kind, a, prevState: a.state, basket: a.state === 'basket', x: a.x, y: a.y, facing: 1, walk: 0, moving: false, t: a.t, lift: 0, inRocket: false, hidden: false };
+}
+// a random friend from the conga line comes along; the others can be picked on the way up (cyclePal)
 function choosePal() {
   const p = G.player;
   const friends = G.list.filter(a => a.joined && ['follow', 'join', 'basket'].includes(a.state) && dist(a, p) < 600);
-  G.pal = null;
+  G.pal = null; G.palChoices = friends;
   if (!friends.length) return;
   const a = pick(friends);
-  G.pal = { kind: a.kind, a, prevState: a.state, basket: a.state === 'basket', x: a.x, y: a.y, facing: 1, walk: 0, moving: false, t: a.t, lift: 0, inRocket: false, hidden: false };
+  G.pal = makePal(a);
   if (!G.pal.basket) { a.state = 'rocket'; a.hopZ = 0; }
 }
 // o is the Earth animal or the moon copy; hops in just after Sarah, and out just after her

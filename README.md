@@ -40,6 +40,11 @@ The top-left buttons toggle sound and full screen.
 All the way in the top-right corner, past the alpaca, is a rocket (no arrow points to it).
 Walk into its door and it rumbles, blasts off, and flies through space to the moon (about 5 seconds).
 If animal friends are following Sarah, one of them (picked at random) hops in too and waves from the little top window.
+On the way up, that friend shows in a big porthole next to the rocket. If more than one friend is following, yellow
+arrows appear on either side: hold left or right (keys, joystick or a drag on a phone), or tap an arrow, to switch
+to another friend (the dots underneath show which one). The trip takes a little longer then (about 3.4 seconds instead of 2.2) to give time to pick.
+The stick has to be let go once before switching starts, so walking into the rocket while holding right doesn't change the friend.
+Friends who stay behind wait on Earth where they were.
 On the moon Sarah and her friend wear bubble space helmets (the turtle hops out of the basket and bounces along too), and Sarah can:
 
 - pick glowing moon flowers (they grow back),

@@ -934,7 +934,7 @@ function update(dt) {
   const mv = Input.getMove();
   const press = Input.consumePress();
   // the secret moon has its own little world (Earth waits, exactly as it was)
-  if (G.scene === 'trip') { updateTrip(dt); updateParticles(dt); return; }
+  if (G.scene === 'trip') { updateTrip(dt, mv); updateParticles(dt); return; }
   if (G.scene === 'moon') { updateMoon(dt, mv); return; }
   if (G.phase === 'title') {
     if (G.t > 0.4 && (press || mv.mag > 0.6)) { G.phase = 'sleep'; G.sleepT = 0; G.splashOut = G.t; Sound.init(); Sound.play('sparkle'); }
@@ -1383,8 +1383,12 @@ function drawButtons(c) {
 }
 let uiDown = null;
 function uiHit(x, y, type) {
-  const hit = buttonRects().find(b => Math.hypot(x - b.x, y - b.y) < b.r + 6);
-  if (type === 'down') { uiDown = hit ? hit.id : null; return !!hit; }
+  const hit = [...buttonRects(), ...tripHitRects()].find(b => Math.hypot(x - b.x, y - b.y) < b.r + 6);
+  if (type === 'down') {
+    uiDown = hit ? hit.id : null;
+    if (hit && hit.dir) { Sound.init(); cyclePal(hit.dir); }   // the friend-picker arrows on the way to the moon
+    return !!hit;
+  }
   if (type === 'up') {
     if (hit && uiDown === hit.id) {
       if (hit.id === 'mute') { Sound.init(); Sound.toggleMute(); }
