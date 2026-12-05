@@ -368,7 +368,7 @@ const CUTS = {
   },
 };
 
-Object.assign(CUTS, MOON_CUTS);
+Object.assign(CUTS, MOON_CUTS, HOUSE_CUTS);
 
 // hopping into the big bed
 function hopStart(o) { o.hx0 = o.x; o.hy0 = o.y; o.sortY = BED.y + BED.h + 5; o.pose = null; o.wave = 0; o.moving = false; }
@@ -734,11 +734,12 @@ function updateDad(dt) {
 
 // ------------------------------------------------------------------ guide
 function mommyTarget() { return { x: G.mommy.x, y: G.mommy.y, h: 160, kind: 'mommy' }; }
-const curNav = () => (G.scene === 'moon' ? MoonNav : Nav);
+const curNav = () => (G.scene === 'moon' ? MoonNav : G.scene === 'house' ? houseNav() : Nav);
 
 function currentTarget() {
   const ph = G.phase, p = G.player;
   if (G.scene === 'moon') return moonTarget();
+  if (G.scene === 'house') return houseTarget();
   if (ph === 'sleep' || ph === 'toMom') return mommyTarget();
   if (ph === 'gather') {
     if (G.items.flour === 'todo') return { x: POS.flour.x, y: POS.flour.y, h: 50, kind: 'flour' };
@@ -800,7 +801,7 @@ function updatePlayer(dt, mv) {
   p.moving = real > 18 && m > 0.05;
   if (p.moving) p.walk += (real * dt) / 15;
   if (Math.abs(p.vx) > 14 && m > 0.05) p.facing = p.vx > 0 ? 1 : -1;
-  const tr = onMoon ? G.moonTrail : G.trail;   // the friend who came along follows this on the moon
+  const tr = onMoon ? G.moonTrail : G.scene === 'house' ? G.houseTrail : G.trail;   // friends (and witches) follow these
   if (!tr.length || Math.hypot(tr[0].x - p.x, tr[0].y - p.y) > 5) { tr.unshift({ x: p.x, y: p.y }); if (tr.length > 400) tr.length = 400; }
 }
 
@@ -904,6 +905,7 @@ function updateParticles(dt) {
     }
     if (q.type === 'confetti') { q.vx += Math.sin(G.t * 5 + q.rot) * 30 * dt; q.vz = Math.max(q.vz, -70); }
     if (q.type === 'leaf') { q.vx = Math.sin(G.t * 3 + q.rot) * 25; q.vz = Math.max(q.vz, -40); }
+    if (q.type === 'bubble') q.vx = Math.sin(G.t * 4 + q.rot * 10) * 18;
   }
   G.particles = G.particles.filter(q => q.life > 0);
 }
@@ -918,9 +920,10 @@ function updateCamera(dt, snap = false) {
     if (f.zoom) zt *= f.zoom;
   } else if (G.scene === 'earth' && (G.phase === 'title' || G.phase === 'sleep' || p.inBed)) { tx = 400; ty = 330; }
   else if (G.scene === 'moon') { const mc = moonCam(); tx = p.x; ty = p.y - 45 - mc.dy; zt *= mc.zoom; }   // flying or giant
+  else if (G.scene === 'house') { tx = p.x; ty = p.y - 45; zt *= 0.92; }
   else { tx = p.x; ty = p.y - 45; }
   const k = snap ? 1 : 1 - Math.exp(-4 * dt), kz = snap ? 1 : 1 - Math.exp(-2.5 * dt);
-  const cam = G.cam, WD = G.scene === 'moon' ? MOON : WORLD;
+  const cam = G.cam, WD = G.scene === 'moon' ? MOON : G.scene === 'house' ? HOUSE : WORLD;
   cam.zoom += (zt - cam.zoom) * kz;
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   const vw = view.w / cam.zoom, vh = view.h / cam.zoom;
@@ -936,6 +939,7 @@ function update(dt) {
   // the secret moon has its own little world (Earth waits, exactly as it was)
   if (G.scene === 'trip') { updateTrip(dt, mv); updateParticles(dt); return; }
   if (G.scene === 'moon') { updateMoon(dt, mv); return; }
+  if (G.scene === 'house') { updateHouse(dt, mv); return; }
   if (G.phase === 'title') {
     if (G.t > 0.4 && (press || mv.mag > 0.6)) { G.phase = 'sleep'; G.sleepT = 0; G.splashOut = G.t; Sound.init(); Sound.play('sparkle'); }
   } else if (G.phase === 'sleep' && !G.cut) {
@@ -1104,6 +1108,20 @@ function drawParticles(c) {
         c.globalAlpha = a * 0.35; c.beginPath(); c.arc(x, y, r * 2.6, 0, TAU); c.fill();
         break;
       }
+      case 'bubble': {  // potion bubbles
+        c.fillStyle = 'rgba(255,255,255,0.18)'; c.strokeStyle = q.color; c.lineWidth = 2;
+        c.beginPath(); c.arc(x, y, q.size, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.arc(x - q.size * 0.35, y - q.size * 0.35, q.size * 0.25, 0, TAU); c.fill();
+        break;
+      }
+      case 'bat': {     // little bats flapping out of the pumpkin
+        const fl = Math.sin(G.t * 22 + q.rot) * 0.7, s = q.size;
+        c.fillStyle = q.color;
+        for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + sx * s * 1.2, y - s * (0.9 + fl), x + sx * s * 2.2, y - s * fl * 0.5); c.quadraticCurveTo(x + sx * s * 1.2, y + s * 0.1, x, y + s * 0.4); c.fill(); }
+        c.beginPath(); c.ellipse(x, y, s * 0.45, s * 0.6, 0, 0, TAU); c.fill();
+        c.fillStyle = '#ffe066'; c.beginPath(); c.arc(x - s * 0.18, y - s * 0.15, 1.4, 0, TAU); c.arc(x + s * 0.18, y - s * 0.15, 1.4, 0, TAU); c.fill();
+        break;
+      }
       case 'note': {    // dancing music notes
         c.fillStyle = q.color; c.strokeStyle = q.color; c.lineWidth = 2.5;
         c.beginPath(); c.ellipse(x, y, 5, 4, -0.4, 0, TAU); c.fill();
@@ -1182,6 +1200,7 @@ function drawBalloons(c) {
 function render() {
   if (G.scene === 'trip') return renderTrip();
   if (G.scene === 'moon') return renderMoon();
+  if (G.scene === 'house') return renderHouse();
   const c = ctx, dpr = view.dpr, cam = G.cam, z = cam.zoom, t = G.t, p = G.player;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = '#7fb956'; c.fillRect(0, 0, canvas.width, canvas.height);
@@ -1555,6 +1574,8 @@ function boot() {
   obstacles.push({ t: 'rect', x: 0, y: 0, w: 1000, h: 104 }, { t: 'rect', x: 0, y: 0, w: 104, h: 600 });
   Nav.build(obstacles, WORLD.W, WORLD.H, POS.mommy.x, POS.mommy.y);
   MoonNav.build(moonObstacles(), MOON.W, MOON.H, MOON_ROCKET.x + 80, MOON_ROCKET.y + 50);
+  HouseNav.build(houseObstacles(false), HOUSE.W, HOUSE.H, HSPAWN.x, HSPAWN.y);
+  HouseNavOpen.build(houseObstacles(true), HOUSE.W, HOUSE.H, HSPAWN.x, HSPAWN.y);
   buildDecor();
   G.scene = 'earth';
   G.rocket = { lift: 0, shake: 0, door: 0, flame: false };
@@ -1583,6 +1604,11 @@ function boot() {
       if (e.key === '6' && G.scene === 'earth') { G.player.x = ROCKET.x - 90; G.player.y = ROCKET.y + 40; }
       if (e.key === '7' && G.scene === 'moon' && !G.cut) startSpell(nextSpell(G.moon));   // cast the next spell
       if (e.key === '8' && G.scene === 'moon') G.moon.basket = ['moonflower', 'moonflower', 'moonflower'];
+      if (e.key === '9' && G.scene === 'moon' && !G.cut) { G.player.x = HOUSE_DOOR_OUT.x; G.player.y = HOUSE_DOOR_OUT.y + 40; }   // next to the cottage door
+      if (e.key === '9' && G.scene === 'house' && !G.house.done) {   // colour in all but the last two parts
+        const H = G.house;
+        for (let i = 0; i < H.page.regs.length && H.count < H.page.regs.length - 2; i++) if (!H.filled[i]) fillRegion(i, H.page.regs[i].sx, H.page.regs[i].sy, true);
+      }
     });
   }
   let last = performance.now();

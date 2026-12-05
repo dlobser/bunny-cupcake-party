@@ -48,10 +48,12 @@ Friends who stay behind wait on Earth where they were.
 On the moon Sarah and her friend wear bubble space helmets (the turtle hops out of the basket and bounces along too), and Sarah can:
 
 - pick glowing moon flowers (they grow back),
-- feed them to the brontosaurus, T-rex and triceratops (hearts and a happy dance),
+- feed them to the brontosaurus, T-rex and triceratops (hearts and a happy dance); every flower makes a dinosaur a
+  little bigger (up to 1.8x) and turns it a new random colour,
 - bring 3 flowers to the witches' cauldron: they brew them up and cast a spell on Sarah that lasts 10 seconds
   (a ring at the top of the screen runs down, and she sparkles when it's about to wear off),
-- stand still next to the witches to dance with them.
+- stand still next to the witches to dance with them,
+- walk up to the glowing door of the witches' cottage to go inside (see below).
 
 The spells: the first brew is always the **flying broom**; after that they come in a shuffled order, never the same one twice in a row:
 
@@ -65,7 +67,28 @@ The spells: the first brew is always the **flying broom**; after that they come 
 | Rainbow | The ground, dinos, witches and flowers turn rainbow colours, rainbows pop up everywhere, and she leaves a rainbow trail. |
 
 Walking back into the rocket ends any spell and flies her (and her friend) home, and Earth picks up exactly where she left off.
-The moon remembers its flowers and which spells have been cast between visits.
+The moon remembers its flowers, the dinosaurs' sizes and colours, and which spells and pictures come next between visits.
+
+### Inside the witches' cottage
+
+The three witches follow Sarah in; her animal friend and the dinosaurs wait outside.
+
+- **The coloring page:** the floor is a huge line drawing. Every part Sarah walks over fills in with its colour (and plays
+  the next note of a little scale). The picture in the top-right corner shows what's coloured so far, and the arrow
+  points to the nearest blank part. If she hasn't found a new part for 15 seconds once most of it is done, a witch
+  helps by colouring one in with her wand.
+- **A new picture every visit**, in turn: Sarah's house with Mommy and Daddy, a big rocket on the moon with the Earth,
+  sun and planets, the witches' party, all the animals in the park, a cupcake party, and the dinosaurs on the moon
+  (between 60 and 125 parts each, in `js/pictures.js`).
+- **Coffee with the witches:** a sparkly ribbon closes off the kitchen at the top of the room until the picture is
+  finished. Then it melts away, the witches sit down at their table, and the arrow shows Sarah her chair. Sitting down
+  pours the coffee: everyone holds a mug and takes sips, the witches chat in emoji bubbles (Sarah joins in), and they
+  change the music every 16 seconds (jazz, a polka, a music-box lullaby and calypso, each announced with its instrument).
+  Push the stick to stand up again.
+- **Eight magic things** around the walls spray particles and play their own tune when Sarah comes close: a crystal
+  ball, a table of bubbling potions, a golden harp, a ring of glowing toadstools, a floating spell book, a rainbow
+  magic mirror, a planet model with orbiting planets, and a jack-o'-lantern in a witch hat that lets out bats.
+- Walk out through the front door (bottom middle) to go back outside, any time.
 
 Daddy waits at different spots around the yard and runs over for a hug when he sees Sarah.
 If the child stops for 8 seconds, an animal comes over with heart and star bubbles for 10–20 seconds, then goes home.
@@ -77,4 +100,4 @@ The yellow arrow next to Sarah follows the walkable path (around the pond, creek
 - Walking speed: `SPEED` in `js/game.js`
 - Idle seconds before an animal visits: `G.idleT > 8` in `updateIdle()` (js/game.js)
 - Seconds before Sarah walks to bed by herself at bedtime: `G.bedIdle > 4` in `update()` (js/game.js)
-- Debug: open with `?debug` for a status line; keys `1` wake, `2` jump to gathering, `3` fill the basket, `4` collect all friends, `5` skip to bedtime, `6` stand next to the rocket, `7` cast the next spell (on the moon), `8` get 3 moon flowers (on the moon).
+- Debug: open with `?debug` for a status line; keys `1` wake, `2` jump to gathering, `3` fill the basket, `4` collect all friends, `5` skip to bedtime, `6` stand next to the rocket, `7` cast the next spell (on the moon), `8` get 3 moon flowers (on the moon), `9` stand by the cottage door (on the moon) or colour in all but the last two parts (in the cottage).

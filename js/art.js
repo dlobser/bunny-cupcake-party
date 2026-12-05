@@ -204,6 +204,11 @@ function drawHeld(c, kind, x, y, o) {
     el(c, x, y - 14, 5, 2, '#ff9fc0', 0, false);
     c.beginPath(); c.arc(x + 7, y - 8, 3.5, -1.2, 1.2); c.stroke();
     limb(c, [x - 1, y - 14, x + 3, y - 24], 1.2, '#ff6b8a');
+  } else if (kind === 'mug') {   // a mug of coffee with a little heart on it
+    c.beginPath(); c.arc(x + 7, y - 8, 4.5, -1.3, 1.3); c.stroke();
+    c.beginPath(); c.roundRect(x - 7, y - 15, 14, 15, 3); c.fillStyle = '#7ec8e3'; c.fill(); c.stroke();
+    el(c, x, y - 14, 5.5, 2, '#6b4a3a', 0, false);
+    drawHeart(c, x, y - 7, 3, '#ff8fb8');
   } else if (kind === 'flower') {
     limb(c, [x, y, x + 3, y - 18], 1.5, '#4c9a3c');
     c.fillStyle = '#ff9ccf';
@@ -314,6 +319,7 @@ function drawBunny(c, kind, o) {
     case 'hug': L = [26, shY + 4]; Rr = [28, shY + 11]; break;
     case 'hold': L = [14, shY + 17]; Rr = [22, shY + 15]; break;
     case 'cup': L = [-15, shY + 18]; Rr = [20, shY - 2]; break;
+    case 'sip': L = [-15, shY + 18]; Rr = [12, shY - 13]; break;   // mug up to her mouth
     default: { const s2 = o.moving ? Math.sin(o.walk || 0) * 4 : 0; L = [-15 - s2, shY + 18]; Rr = [15 + s2, shY + 18]; }
   }
   limb(c, [-10, shY, L[0], L[1]], 7, P.fur);

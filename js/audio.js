@@ -216,7 +216,28 @@ const Sound = (() => {
       noise({ ftype: 'lowpass', freq: 900, to: 120, dur: 0.7, vol: 0.2 });
       for (let i = 0; i < 7; i++) noise({ ftype: 'highpass', freq: 4000, dur: 0.03, vol: 0.05, when: 0.15 + Math.random() * 0.6 });
     },
+    // --- the witches' cottage
+    creak() { tone({ freq: 190, slide: [[240, 0.2], [150, 0.5]], type: 'sawtooth', dur: 0.55, vol: 0.05, vib: [18, 14], filter: { type: 'bandpass', freq: 900, Q: 4 } }); },
+    pour() { noise({ ftype: 'bandpass', freq: 1500, to: 700, Q: 2, dur: 0.9, vol: 0.07, attack: 0.08 }); for (let i = 0; i < 4; i++) tone({ freq: 500 + i * 90, to: 800, dur: 0.06, vol: 0.03, when: 0.2 + i * 0.15 }); },
+    sip() { noise({ ftype: 'bandpass', freq: 700, to: 1600, Q: 3, dur: 0.28, vol: 0.05, attack: 0.05 }); },
+    babble() { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const f = 700 + Math.random() * 500; tone({ freq: f, to: f * (Math.random() < 0.5 ? 0.8 : 1.2), type: 'triangle', dur: 0.08, vol: 0.06, when: i * 0.09, vib: [30, 20] }); } },
+    crystal() { seq([[81, 0], [85, 0.11], [88, 0.22], [93, 0.33], [92, 0.5], [88, 0.66]], { type: 'sine', vol: 0.06, dur: 0.8, vib: [6, 7], attack: 0.04 }); },
+    potions() {
+      [60, 64, 67, 72, 67, 76].forEach((m, i) => tone({ freq: mtof(m), to: mtof(m + 7), dur: 0.09, vol: 0.09, when: i * 0.1 }));
+      noise({ ftype: 'bandpass', freq: 900, Q: 6, dur: 0.6, vol: 0.03 });
+    },
+    harp() { seq([60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84].map((m, i) => [m, i * 0.045]), { type: 'triangle', vol: 0.05, dur: 0.9 }); },
+    shrooms() { seq([[72, 0], [76, 0.13], [79, 0.26], [76, 0.39], [84, 0.52]], { type: 'sine', vol: 0.1, dur: 0.16, attack: 0.005 }); S.boing(); },
+    book() {
+      for (let i = 0; i < 4; i++) noise({ ftype: 'highpass', freq: 3000, dur: 0.05, vol: 0.05, when: i * 0.06 });
+      seq([[76, 0.25], [79, 0.37], [83, 0.49], [88, 0.61]], { type: 'triangle', vol: 0.07, dur: 0.5 });
+    },
+    mirror() { seq([[64, 0], [67, 0.08], [71, 0.16], [74, 0.24], [79, 0.32]], { type: 'sine', vol: 0.045, dur: 1.5, attack: 0.25 }); S.sparkle(); },
+    orrery() { seq([[84, 0], [88, 0.14], [91, 0.28], [88, 0.42], [86, 0.56], [83, 0.7], [84, 0.84]], { type: 'triangle', vol: 0.06, dur: 0.25 }); },
+    pumpkin() { seq([[57, 0], [60, 0.13], [64, 0.26], [63, 0.39], [60, 0.52], [57, 0.65], [56, 0.78], [57, 0.91]], { type: 'square', vol: 0.05, dur: 0.18, filter: { type: 'lowpass', freq: 1200 } }); },
   };
+  // a little tune: [[midi, when, dur?], ...]
+  function seq(notes, o) { for (const n of notes) tone(Object.assign({}, o, { freq: mtof(n[0]), when: n[1], dur: n[2] || o.dur || 0.3 })); }
 
   // Gentle original music-box tune (C major pentatonic).
   const MEL = [76, 79, 81, 79, 76, 74, 72, 74, 76, 79, 81, 84, 81, 79, 76, 0,
@@ -224,9 +245,50 @@ const Sound = (() => {
   const BASS = [48, 43, 48, 43, 45, 52, 45, 52, 41, 48, 43, 50, 43, 50, 48, 0];
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   let mode = 'day', step = 0, nextT = 0;
+  // Songs for inside the witches' cottage: a spooky-sweet waltz, and four tunes the witches play
+  // at the coffee table (swing, polka, music-box lullaby, calypso). 0 = rest.
+  const SONGS = {
+    house: { spb: 0.3, wave: 'sine', vol: 0.055, len: 2, shine: true, bassEvery: 3,
+      mel: [69, 72, 76, 74, 72, 71, 69, 0, 64, 65, 69, 72, 71, 0, 67, 64, 0, 0, 69, 72, 76, 77, 76, 74, 72, 71, 69, 71, 72, 74, 76, 0, 0, 69, 0, 0],
+      bass: [45, 41, 43, 40, 45, 41, 43, 45, 45, 38, 40, 45] },
+    cafe0: { spb: 0.2, wave: 'triangle', vol: 0.05, len: 1.3, swing: 0.3, bassEvery: 2, hat: true,
+      mel: [72, 76, 79, 81, 79, 76, 74, 72, 74, 77, 81, 84, 83, 81, 79, 0, 76, 79, 83, 86, 84, 81, 79, 76, 77, 76, 74, 72, 71, 72, 0, 0],
+      bass: [48, 52, 55, 57, 53, 57, 60, 62, 55, 59, 62, 59, 48, 52, 55, 48] },
+    cafe1: { spb: 0.18, wave: 'square', vol: 0.035, len: 0.9, bassEvery: 2, beat: true, filter: { type: 'lowpass', freq: 1800 },
+      mel: [62, 65, 69, 65, 62, 65, 69, 74, 73, 70, 67, 64, 61, 64, 67, 70, 69, 65, 62, 65, 69, 74, 77, 74, 73, 69, 64, 61, 62, 0, 62, 0],
+      bass: [38, 45, 38, 45, 43, 50, 45, 52, 38, 45, 37, 45, 38, 45, 38, 0] },
+    cafe2: { spb: 0.26, wave: 'sine', vol: 0.055, len: 1.8, shine: true, bassEvery: 4,
+      mel: [77, 0, 72, 0, 74, 76, 77, 0, 79, 77, 76, 74, 72, 0, 0, 0, 74, 0, 70, 0, 72, 74, 76, 0, 77, 76, 74, 72, 77, 0, 0, 0],
+      bass: [53, 58, 60, 53, 50, 58, 60, 53] },
+    cafe3: { spb: 0.17, wave: 'triangle', vol: 0.05, len: 0.8, bassEvery: 2, beat: true,
+      mel: [67, 71, 74, 71, 0, 74, 76, 74, 72, 76, 79, 76, 74, 0, 71, 0, 67, 71, 74, 79, 78, 76, 74, 71, 72, 71, 69, 67, 66, 67, 0, 0],
+      bass: [43, 50, 43, 50, 48, 55, 48, 55, 50, 57, 50, 57, 43, 50, 43, 0] },
+  };
+
+  function scheduleSong(song) {
+    const spb = song.spb;
+    if (nextT < ctx.currentTime - 0.05) nextT = ctx.currentTime + 0.05;
+    while (nextT < ctx.currentTime + 0.3) {
+      const w0 = nextT - ctx.currentTime, when = w0 + (song.swing && step % 2 ? spb * song.swing : 0);
+      const m = song.mel[step % song.mel.length];
+      if (m) {
+        tone({ freq: mtof(m), type: song.wave, dur: spb * song.len, vol: song.vol, when, bus: musicBus, filter: song.filter });
+        if (song.shine) tone({ freq: mtof(m + 12), type: 'sine', dur: spb, vol: 0.012, when, bus: musicBus });
+      }
+      if (step % song.bassEvery === 0) {
+        const b = song.bass[(step / song.bassEvery) % song.bass.length];
+        if (b) tone({ freq: mtof(b), type: 'sine', dur: spb * song.bassEvery * 0.9, vol: 0.06, attack: 0.02, when: w0, bus: musicBus });
+      }
+      if (song.beat && step % 4 === 0) tone({ freq: 120, to: 45, dur: 0.12, vol: 0.08, when: w0, bus: musicBus });
+      if ((song.beat || song.hat) && step % 2 === 1) noise({ ftype: 'highpass', freq: 6500, dur: 0.04, vol: 0.02, when });
+      nextT += spb;
+      step++;
+    }
+  }
 
   function schedule() {
     if (!ctx || ctx.state !== 'running') return;
+    if (SONGS[mode]) return scheduleSong(SONGS[mode]);
     const spb = mode === 'party' ? 0.2 : mode === 'night' ? 0.46 : mode === 'moon' ? 0.38 : 0.3;
     if (nextT < ctx.currentTime - 0.05) nextT = ctx.currentTime + 0.05;
     while (nextT < ctx.currentTime + 0.3) {
@@ -256,7 +318,12 @@ const Sound = (() => {
     if (f) { try { f(); } catch (e) { console.warn(e); } }
   }
 
-  function setMode(m) { mode = m; }
+  function setMode(m) { if (m !== mode && (SONGS[m] || SONGS[mode])) step = 0; mode = m; }
+  // one note, for colouring in (each new part plays the next note of a scale)
+  function note(m, o = {}) {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    try { tone({ freq: mtof(m), type: o.type || 'triangle', dur: o.dur || 0.3, vol: o.vol || 0.06 }); } catch (e) { console.warn(e); }
+  }
 
   function toggleMute() {
     muted = !muted;
@@ -265,5 +332,5 @@ const Sound = (() => {
     return muted;
   }
 
-  return { init, play, setMode, toggleMute, get muted() { return muted; }, get mode() { return mode; } };
+  return { init, play, note, setMode, toggleMute, get muted() { return muted; }, get mode() { return mode; } };
 })();

@@ -79,7 +79,8 @@ function makeMoon() {
     flowers: MOON_FLOWER_SPOTS.map((s, i) => ({ x: s.x, y: s.y, g: 1, ci: i % 4 })),
     dinos: Object.keys(DINO_DEFS).map(k => {
       const d = DINO_DEFS[k];
-      return { kind: k, def: d, x: d.home.x, y: d.home.y, facing: k === 'trike' ? -1 : 1, walk: 0, moving: false, tx: null, wait: rand(0, 3), happyT: 0, cd: 0, lift: 0, t: rand(0, 10) };
+      return { kind: k, def: d, x: d.home.x, y: d.home.y, facing: k === 'trike' ? -1 : 1, walk: 0, moving: false, tx: null, wait: rand(0, 3), happyT: 0, cd: 0, lift: 0, t: rand(0, 10),
+        size: 1, sizeFrom: 1, growT: -9, col: null, hue: null };
     }),
     witches: WITCH_DEFS.map((w, i) => ({ ...w, x: w.home.x, y: w.home.y, facing: i % 2 ? -1 : 1, t: rand(0, 10), dance: 0, lift: 0, party: 0, flipT: 0 })),
   };
@@ -361,14 +362,23 @@ const DINO_DRAW = {
   },
 };
 
+// dinos grow a little with every moon flower (up to 1.8x), with a bouncy grow
+const DINO_MAX = 1.8;
+function dinoScale(d) { return lerp(d.sizeFrom, d.size, easeOutBack(clamp((G.t - d.growT) / 0.6, 0, 1))); }
+function newDinoColor(d) {
+  const h = d.hue == null ? rand(0, 360) : (d.hue + rand(70, 290)) % 360;   // always clearly different from the last one
+  d.hue = h;
+  d.col = [`hsl(${h | 0},70%,68%)`, `hsl(${h | 0},85%,88%)`, `hsl(${(h + 25) % 360 | 0},62%,55%)`];
+}
+
 function drawDino(c, d, t) {
-  const sw = d.moving ? Math.sin(d.walk) : 0;
+  const sw = d.moving ? Math.sin(d.walk) : 0, s = dinoScale(d);
   c.save(); c.translate(d.x, d.y);
-  shadow(c, 0, 0, d.kind === 'bronto' ? 72 : 50);
+  shadow(c, 0, 0, (d.kind === 'bronto' ? 72 : 50) * s);
   c.translate(0, -(d.lift || 0) - (d.moving ? Math.abs(Math.sin(d.walk)) * 3 : 0));
-  c.scale(d.facing, 1);
+  c.scale(d.facing * s, s);
   setLine(c, 3);
-  let [C, B, S] = DINO_COL[d.kind];
+  let [C, B, S] = d.col || DINO_COL[d.kind];
   if (rainbowK() > 0.5) { const h = (t * 90 + d.def.home.x * 0.3) % 360; C = `hsl(${h},75%,70%)`; B = `hsl(${h},85%,88%)`; S = `hsl(${(h + 40) % 360},65%,58%)`; }
   DINO_DRAW[d.kind](c, C, B, S, sw, d.t, d.happyT > 0);
   c.restore();
@@ -379,10 +389,10 @@ function drawWitch(c, w, t) {
   const sk = '#ffe0cc', sway = dancing ? Math.sin(w.t * 12) * 3 : Math.sin(w.t * 2) * 1;
   c.save(); c.translate(w.x, w.y);
   shadow(c, 0, 0, 24, 7);
-  c.translate(0, -(w.lift || 0)); c.scale(w.facing, 1); setLine(c, 3);
+  c.translate(0, -(w.lift || 0) - (w.sit ? 4 : 0)); c.scale(w.facing, 1); setLine(c, 3);   // sitting: on a chair, legs hidden
   c.fillStyle = w.hair;
   c.beginPath(); c.moveTo(-18, -86); c.quadraticCurveTo(-32, -60, -20, -46); c.lineTo(20, -46); c.quadraticCurveTo(32, -60, 18, -86); c.closePath(); c.fill(); c.stroke();
-  for (const lx of [-7, 7]) {
+  if (!w.sit) for (const lx of [-7, 7]) {
     limb(c, [lx, -20, lx, -6], 6, '#ffffff');
     c.strokeStyle = '#7b4fc9'; c.lineWidth = 2.5;
     for (const yy of [-16, -11]) { c.beginPath(); c.moveTo(lx - 3, yy); c.lineTo(lx + 3, yy); c.stroke(); }
@@ -394,7 +404,8 @@ function drawWitch(c, w, t) {
   for (let i = 0; i <= 10; i++) c.lineTo(25 - i * 5, -18 + (i % 2 ? 5 : -2));
   c.closePath(); c.fill(); c.stroke();
   drawStar(c, 0, -40, 5.5, '#ffe066');
-  const L = dancing ? [-22, -84 + sway] : [-17, -40], R = dancing ? [22, -84 - sway] : [17, -40];
+  const L = dancing ? [-22, -84 + sway] : [-17, -40];
+  const R = w.cup ? (w.sip ? [10, -70] : [19, -47]) : dancing ? [22, -84 - sway] : [17, -40];   // holding a mug of coffee
   limb(c, [-10, -58, L[0], L[1]], 7, w.dress); limb(c, [10, -58, R[0], R[1]], 7, w.dress);
   setLine(c, 2.5); ci(c, L[0], L[1], 4, sk); ci(c, R[0], R[1], 4, sk);
   setLine(c, 3);
@@ -410,6 +421,7 @@ function drawWitch(c, w, t) {
   c.beginPath(); c.moveTo(-15, -93); c.quadraticCurveTo(-6, -126, 4, -140); c.quadraticCurveTo(12, -152, 24, -146 + sway); c.quadraticCurveTo(10, -138, 16, -93); c.closePath(); c.fill(); c.stroke();
   c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(-14, -100); c.lineTo(16, -100); c.lineTo(15, -94); c.lineTo(-15, -94); c.closePath(); c.fill();
   drawStar(c, 4, -116, 5, '#ffe066');
+  if (w.cup) drawHeld(c, 'mug', R[0], R[1] + 8, {});
   c.restore();
 }
 
@@ -430,6 +442,11 @@ function drawWitchHouse(c, x, y, t) {
   c.beginPath(); c.moveTo(-40, -87); c.lineTo(-40, -49); c.moveTo(-59, -68); c.lineTo(-21, -68); c.stroke();
   c.fillStyle = '#5aa86e';
   c.beginPath(); c.moveTo(16, 0); c.lineTo(16, -46); c.arc(36, -46, 20, Math.PI, 0); c.lineTo(56, 0); c.closePath(); c.fill(); c.stroke();
+  // warm light glowing around the door: come in!
+  const dg = 0.5 + 0.5 * Math.sin(t * 3);
+  c.strokeStyle = `rgba(255,224,102,${0.35 + dg * 0.45})`; c.lineWidth = 4;
+  c.beginPath(); c.moveTo(18, -2); c.lineTo(18, -46); c.arc(36, -46, 18, Math.PI, 0); c.lineTo(54, -2); c.stroke();
+  setLine(c, 3);
   ci(c, 48, -26, 3, '#ffd23f');
   c.fillStyle = '#ffe066'; c.beginPath(); c.arc(36, -78, 9, 0.6, Math.PI * 2 - 0.6); c.arc(40, -78, 7, Math.PI * 2 - 0.9, 0.9, true); c.closePath(); c.fill();
   c.restore();
@@ -1040,11 +1057,17 @@ function feedDino(d) {
   if (!M.basket.length) { Sound.play(d.def.sound); d.happyT = 0.8; hearts(d.x, d.y, d.def.h, 2); return; }
   M.basket.pop();
   G.flying.push({ icon: 'moonflower', x0: p.x - 15 * p.facing, y0: p.y, z0: 52, t: 0, delay: 0, dur: 0.55,
-    dest: () => ({ x: d.x + d.def.mouth[0] * d.facing, y: d.y + 2, z: -d.def.mouth[1] + (d.lift || 0) }),
+    dest: () => { const s = dinoScale(d); return { x: d.x + d.def.mouth[0] * d.facing * s, y: d.y + 2, z: -d.def.mouth[1] * s + (d.lift || 0) }; },
     done: () => {
       Sound.play('nom'); Sound.play(d.def.sound);
-      d.happyT = 3; hearts(d.x, d.y, d.def.h, 4, true);
-      for (let j = 0; j < 6; j++) spawn('crumb', d.x + d.def.mouth[0] * d.facing, d.y, { z: -d.def.mouth[1], vx: rand(-50, 50), vz: rand(30, 90), g: 300, life: 0.7, size: 2.5 });
+      // a new colour every time, and a little bigger (up to a point)
+      d.sizeFrom = dinoScale(d); d.size = Math.min(DINO_MAX, d.size + 0.16); d.growT = G.t;
+      newDinoColor(d);
+      if (d.size > d.sizeFrom + 0.01) Sound.play('grow');
+      const s = d.size;
+      d.happyT = 3; hearts(d.x, d.y, d.def.h * s, 4, true);
+      for (let j = 0; j < 14; j++) spawn('sparkle', d.x + rand(-40, 40) * s, d.y, { z: rand(10, d.def.h * s), vx: rand(-60, 60), vz: rand(20, 90), life: 0.8, size: rand(5, 8), color: d.col[0] });
+      for (let j = 0; j < 6; j++) spawn('crumb', d.x + d.def.mouth[0] * d.facing * s, d.y, { z: -d.def.mouth[1] * s, vx: rand(-50, 50), vz: rand(30, 90), g: 300, life: 0.7, size: 2.5 });
     } });
 }
 
@@ -1097,7 +1120,9 @@ function checkMoonInteractions() {
   if (p.frozen) return;
   if (Math.hypot(p.x - MOON_ROCKET.x, p.y - (MOON_ROCKET.y + 18)) < 60) return startCut('moonLaunch');
   const sc = sarahScale(), reach = sc > 1.5 ? 80 : 36;   // a giant reaches further
-  for (const d of M.dinos) if (d.cd <= 0 && dist(p, d) < d.def.r + (sc - 1) * 30) feedDino(d);
+  // the witches' cottage door
+  if (Math.abs(p.x - HOUSE_DOOR_OUT.x) < 30 && p.y < HOUSE_DOOR_OUT.y + 4 && p.y > WITCH_HOUSE.y - 20) return startCut('enterHouse');
+  for (const d of M.dinos) if (d.cd <= 0 && dist(p, d) < d.def.r * dinoScale(d) + (sc - 1) * 30) feedDino(d);
   for (const f of M.flowers) {
     if (f.g >= 1 && M.basket.length < 6 && Math.hypot(f.x - p.x, f.y - p.y) < reach) {
       f.g = 0; M.basket.push('moonflower');
@@ -1171,7 +1196,7 @@ function renderMoon() {
   L.push({ y: WITCH_HOUSE.y, fn: () => drawWitchHouse(c, WITCH_HOUSE.x, WITCH_HOUSE.y, t) });
   L.push({ y: CAULDRON.y, fn: () => drawCauldron(c, CAULDRON.x, CAULDRON.y, t, M.brewing) });
   for (const d of M.dinos) L.push({ y: d.y, fn: () => drawDino(c, d, t) });
-  for (const w of M.witches) L.push({ y: w.y, fn: () => drawWitch(c, w, t) });
+  for (const w of M.witches) if (!w.hidden) L.push({ y: w.y, fn: () => drawWitch(c, w, t) });
   const P = G.pal;
   if (P && !P.hidden) {
     L.push({ y: P.y, fn: () => drawAnimal(c, P.kind, { x: P.x, y: P.y, t: P.t, facing: P.facing, moving: P.moving, walk: P.walk, lift: P.lift, happy: true, helmet: true, grin: P.kind === 'alligator' }) });
